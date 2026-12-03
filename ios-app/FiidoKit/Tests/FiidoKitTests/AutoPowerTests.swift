@@ -132,3 +132,28 @@ private struct Parking {
     parking.sample(10, on: true, rssi: -50)
     #expect(parking.actions == [.powerOff], "the bike ignored the first command, but I came back")
 }
+
+@Test func turnsOnWhenReturningAfterAppRelaunchWhileAway() {
+    var parking = Parking()
+    parking.sample(2, on: false, rssi: -85)
+    #expect(parking.actions.isEmpty)
+    parking.sample(2, on: false, rssi: -65)
+    #expect(parking.actions == [.powerOn])
+}
+
+@Test func turnsOnWhenReturningAfterGivingUpOnSwitchOff() {
+    var parking = Parking()
+    parking.sample(3, on: true, rssi: -50)
+    parking.sample(30, on: true, rssi: -90)
+    parking.sample(2, on: false, rssi: -90)
+    parking.sample(2, on: false, rssi: -65)
+    #expect(parking.actions == [.powerOff, .powerOff, .gaveUp, .powerOn])
+}
+
+@Test func oneWeakReadingNextToABikeSwitchedOffByHandDoesNotTurnItOn() {
+    var parking = Parking()
+    parking.sample(3, on: false, rssi: -60)
+    parking.sample(1, on: false, rssi: -75)
+    parking.sample(5, on: false, rssi: -60)
+    #expect(parking.actions.isEmpty)
+}

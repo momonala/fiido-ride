@@ -9,6 +9,8 @@ public struct AutoPowerConfig: Sendable {
     public var maxAttempts = 2
     /// Readings in a row at or above `thresholdRssi` before switching on, so one stray strong reading can't.
     public var nearReadingsToPowerOn = 2
+    /// Readings in a row below `thresholdRssi` while off before it counts as Away, so one stray weak reading can't.
+    public var farReadingsForAway = 2
 
     public init() {}
 }
@@ -23,7 +25,7 @@ public struct AutoPower: Sendable {
         case armed
         case leaving(since: Date)
         case switchingOff(sentAt: Date, attempts: Int)
-        /// Off because the phone was away: auto-off, or the bike dropped out of range for a while.
+        /// Off because the phone was away: auto-off, the bike dropped out of range for a while, or it read far while off.
         case away
     }
 
@@ -32,6 +34,7 @@ public struct AutoPower: Sendable {
     public private(set) var status = Status.waiting
     private var linkLostAt: Date?
     private var nearReadings = 0
+    private var farReadings = 0
 
     public init(config: AutoPowerConfig = AutoPowerConfig()) {
         self.config = config
@@ -40,6 +43,7 @@ public struct AutoPower: Sendable {
     public mutating func record(rssi value: Double) {
         rssi = value
         nearReadings = value >= config.thresholdRssi ? nearReadings + 1 : 0
+        farReadings = value < config.thresholdRssi ? farReadings + 1 : 0
     }
 
     /// The bike dropped out of range. Disconnects the app asked for don't count.
@@ -47,6 +51,7 @@ public struct AutoPower: Sendable {
         linkLostAt = time
         rssi = nil
         nearReadings = 0
+        farReadings = 0
     }
 
     public mutating func reset() {
@@ -63,7 +68,7 @@ public struct AutoPower: Sendable {
     private mutating func whileOff(mayPowerOn: Bool) -> Action? {
         switch status {
         case .switchingOff, .away: status = .away
-        case .waiting, .armed, .leaving: status = .waiting
+        case .waiting, .armed, .leaving: status = farReadings >= config.farReadingsForAway ? .away : .waiting
         }
         guard status == .away, mayPowerOn, nearReadings >= config.nearReadingsToPowerOn else { return nil }
         status = .waiting
