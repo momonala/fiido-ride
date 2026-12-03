@@ -74,7 +74,7 @@ final class RideRecorder {
     }
 
     private func track(_ motor: Motor) {
-        guard let ride = currentRide else { return }
+        guard let ride = currentRide, motor.batteryPercent > 0 else { return }
         if startBatteryPending {
             ride.startBattery = motor.batteryPercent
             startBatteryPending = false
