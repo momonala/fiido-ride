@@ -99,7 +99,7 @@ struct RideGroup: Identifiable, Hashable {
         battery >= previousBattery + minimumChargePoints
     }
 
-    private static let minimumChargePoints = 10
+    private static let minimumChargePoints = 20
 }
 
 /// One notify frame from the bike, stored exactly as received.

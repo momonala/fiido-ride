@@ -204,7 +204,7 @@ On an off-to-on switch, the app turns the light on if the sun is below −0.833�
 
 ### Ride grouping and charts
 
-- A charge group starts at each ride that began at least 10 points above where the previous ride ended. The level recovers a few points at rest, so a smaller jump isn't a charge.
+- A charge group starts at each ride that began at least 20 points above where the previous ride ended. The level recovers up to about 10 points at rest after a hard or cold ride, so a smaller jump isn't a charge.
 - Battery "used" for a day or charge is the sum over its rides, so charging between rides doesn't hide it. A ride that ends higher than it started counts as 0.
 - Time per assist level, and the speed curves, count only time moving: Auto-Eco sits in Normal at a standstill.
 - Each speed curve spreads every reading over about ±1 km/h, in minutes per km/h, so its area is the time spent in that level.
