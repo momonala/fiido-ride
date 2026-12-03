@@ -275,7 +275,7 @@ private struct SyncButton: View {
     let sync: MacSync
     @State private var started: Date?
     @State private var step: MacSync.Step?
-    @State private var lastSynced: Date?
+    @AppStorage("lastMacSync") private var lastSynced: Double = 0
     @State private var failure: String?
 
     var body: some View {
@@ -283,8 +283,8 @@ private struct SyncButton: View {
             Task { await run() }
         } label: {
             LabeledContent("Sync to Mac") {
-                if started == nil, let lastSynced {
-                    Text(lastSynced, format: .dateTime.hour().minute())
+                if started == nil, lastSynced > 0 {
+                    Text(Date(timeIntervalSince1970: lastSynced), format: .dateTime.day().month().hour().minute())
                 }
             }
         }
@@ -303,7 +303,7 @@ private struct SyncButton: View {
         defer { started = nil }
         do {
             try await sync.run { step = $0 }
-            lastSynced = .now
+            lastSynced = Date.now.timeIntervalSince1970
         } catch {
             failure = error.localizedDescription
         }
