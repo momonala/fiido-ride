@@ -2,12 +2,14 @@ import Foundation
 
 public struct AutoPowerConfig: Sendable {
     /// Closer than this (stronger signal) is near: switches on and arms. Further is away: switches off.
-    public var thresholdRssi: Double = -70
+    public var thresholdRssi: Double = -60
+    /// Replaces `thresholdRssi` for switching on near home.
+    public var homeOnRssi: Double = -50
     public var awayFor: TimeInterval = 3
     public var absenceForArrival: TimeInterval = 60
     public var retryAfter: TimeInterval = 3
     public var maxAttempts = 2
-    /// Readings in a row at or above `thresholdRssi` before switching on, so one stray strong reading can't.
+    /// Readings in a row at or above the switch-on threshold before switching on, so one stray strong reading can't.
     public var nearReadingsToPowerOn = 2
     /// Readings in a row below `thresholdRssi` while off before it counts as Away, so one stray weak reading can't.
     public var farReadingsForAway = 2
@@ -33,7 +35,7 @@ public struct AutoPower: Sendable {
     public private(set) var rssi: Double?
     public private(set) var status = Status.waiting
     private var linkLostAt: Date?
-    private var nearReadings = 0
+    private var recentReadings: [Double] = []
     private var farReadings = 0
 
     public init(config: AutoPowerConfig = AutoPowerConfig()) {
@@ -42,7 +44,7 @@ public struct AutoPower: Sendable {
 
     public mutating func record(rssi value: Double) {
         rssi = value
-        nearReadings = value >= config.thresholdRssi ? nearReadings + 1 : 0
+        recentReadings = (recentReadings + [value]).suffix(config.nearReadingsToPowerOn)
         farReadings = value < config.thresholdRssi ? farReadings + 1 : 0
     }
 
@@ -50,7 +52,7 @@ public struct AutoPower: Sendable {
     public mutating func linkLost(at time: Date) {
         linkLostAt = time
         rssi = nil
-        nearReadings = 0
+        recentReadings = []
         farReadings = 0
     }
 
@@ -58,19 +60,21 @@ public struct AutoPower: Sendable {
         status = .waiting
     }
 
-    /// `mayPowerOn` false holds back a switch-on (the bike stays Away) without affecting switch-off.
-    public mutating func update(_ stats: Stats, at time: Date, mayPowerOn: Bool) -> Action? {
+    /// `atHome` switches on at `homeOnRssi` instead of `thresholdRssi`; switch-off is unaffected.
+    public mutating func update(_ stats: Stats, at time: Date, atHome: Bool) -> Action? {
         if let linkLostAt, time.timeIntervalSince(linkLostAt) >= config.absenceForArrival { status = .away }
         linkLostAt = nil
-        return stats.controllerOn ? whileOn(stats, at: time) : whileOff(mayPowerOn: mayPowerOn)
+        return stats.controllerOn ? whileOn(stats, at: time) : whileOff(atHome: atHome)
     }
 
-    private mutating func whileOff(mayPowerOn: Bool) -> Action? {
+    private mutating func whileOff(atHome: Bool) -> Action? {
         switch status {
         case .switchingOff, .away: status = .away
         case .waiting, .armed, .leaving: status = farReadings >= config.farReadingsForAway ? .away : .waiting
         }
-        guard status == .away, mayPowerOn, nearReadings >= config.nearReadingsToPowerOn else { return nil }
+        let onRssi = atHome ? config.homeOnRssi : config.thresholdRssi
+        guard status == .away, recentReadings.count == config.nearReadingsToPowerOn,
+              recentReadings.allSatisfy({ $0 >= onRssi }) else { return nil }
         status = .waiting
         return .powerOn
     }

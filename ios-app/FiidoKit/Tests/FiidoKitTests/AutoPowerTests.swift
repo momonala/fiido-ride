@@ -9,14 +9,17 @@ private struct Parking {
     var actions: [AutoPower.Action] = []
 
     init() {
-        rule = AutoPower()
+        var config = AutoPowerConfig()
+        config.thresholdRssi = -70
+        config.homeOnRssi = -50
+        rule = AutoPower(config: config)
     }
 
     mutating func sample(_ seconds: Int, on: Bool, rssi: Double, speed: Double = 0, atHome: Bool = false) {
         for _ in 0..<seconds {
             rule.record(rssi: rssi)
             let stats = c21Stats(speedKmh: speed, controllerOn: on)
-            if let action = rule.update(stats, at: clock, mayPowerOn: !atHome) { actions.append(action) }
+            if let action = rule.update(stats, at: clock, atHome: atHome) { actions.append(action) }
             clock += 1
         }
     }
@@ -115,13 +118,21 @@ private struct Parking {
     #expect(parking.actions == [.powerOff])
 }
 
-@Test func staysOffNearTheBikeAtHomeUntilLeavingHome() {
+@Test func atHomeTurnsOnOnlyOnceCloserThanTheHomeThreshold() {
     var parking = Parking()
     parking.outOfRange(for: 61)
-    parking.sample(5, on: false, rssi: -45, atHome: true)
-    #expect(parking.actions.isEmpty)
-    parking.sample(1, on: false, rssi: -45)
+    parking.sample(5, on: false, rssi: -60, atHome: true)
+    #expect(parking.actions.isEmpty, "near enough away from home, not at home")
+    parking.sample(2, on: false, rssi: -45, atHome: true)
     #expect(parking.actions == [.powerOn])
+}
+
+@Test func atHomeOneStrongReadingAfterWeakerNearOnesDoesNotTurnBikeOn() {
+    var parking = Parking()
+    parking.outOfRange(for: 61)
+    parking.sample(3, on: false, rssi: -60, atHome: true)
+    parking.sample(1, on: false, rssi: -45, atHome: true)
+    #expect(parking.actions.isEmpty)
 }
 
 @Test func noRetryOnceBackNearTheBike() {

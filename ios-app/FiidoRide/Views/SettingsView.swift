@@ -46,6 +46,10 @@ struct SettingsView: View {
                         LabeledContent("State", value: bike.autoPowerStatus?.label ?? "–")
                         WheelRow(title: "On/off at", selection: $settings.autoPowerDbm,
                                  values: stride(from: -40.0, through: -100, by: -1).map { $0 }, unit: "dBm")
+                        if settings.home != nil {
+                            WheelRow(title: "On at home at", selection: $settings.homeAutoPowerOnDbm,
+                                     values: stride(from: -30.0, through: settings.autoPowerDbm, by: -1).map { $0 }, unit: "dBm")
+                        }
                         HomeRow()
                     }
                 }

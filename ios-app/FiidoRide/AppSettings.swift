@@ -6,7 +6,7 @@ import Observation
 @MainActor @Observable
 final class AppSettings {
     private enum Key: String {
-        case autoAssist, thresholdKmh, hysteresisKmh, ridingPollInterval, keepScreenOn, discoveryMode, autoPower, autoPowerDbm, lightsAfterDark, home
+        case autoAssist, thresholdKmh, hysteresisKmh, ridingPollInterval, keepScreenOn, discoveryMode, autoPower, autoPowerDbm, homeAutoPowerOnDbm, lightsAfterDark, home
     }
 
     var autoAssist: Bool { didSet { store(autoAssist, .autoAssist) } }
@@ -16,9 +16,15 @@ final class AppSettings {
     var keepScreenOn: Bool { didSet { store(keepScreenOn, .keepScreenOn) } }
     var discoveryMode: Bool { didSet { store(discoveryMode, .discoveryMode) } }
     var autoPower: Bool { didSet { store(autoPower, .autoPower) } }
-    var autoPowerDbm: Double { didSet { store(autoPowerDbm, .autoPowerDbm) } }
+    var autoPowerDbm: Double {
+        didSet {
+            store(autoPowerDbm, .autoPowerDbm)
+            homeAutoPowerOnDbm = max(homeAutoPowerOnDbm, autoPowerDbm)
+        }
+    }
+    var homeAutoPowerOnDbm: Double { didSet { store(homeAutoPowerOnDbm, .homeAutoPowerOnDbm) } }
     var lightsAfterDark: Bool { didSet { store(lightsAfterDark, .lightsAfterDark) } }
-    /// Auto power never switches the bike on while the phone is within `homeRadiusMeters` of this.
+    /// Within `homeRadiusMeters` of this, auto power switches the bike on at `homeAutoPowerOnDbm`.
     var home: CLLocationCoordinate2D? {
         didSet {
             if let home { store([home.latitude, home.longitude], .home) } else { defaults.removeObject(forKey: Key.home.rawValue) }
@@ -58,7 +64,9 @@ final class AppSettings {
         keepScreenOn = defaults.object(forKey: Key.keepScreenOn.rawValue) as? Bool ?? true
         discoveryMode = defaults.object(forKey: Key.discoveryMode.rawValue) as? Bool ?? true
         autoPower = defaults.object(forKey: Key.autoPower.rawValue) as? Bool ?? false
-        autoPowerDbm = defaults.object(forKey: Key.autoPowerDbm.rawValue) as? Double ?? AutoPowerConfig().thresholdRssi
+        let autoPowerConfig = AutoPowerConfig()
+        autoPowerDbm = defaults.object(forKey: Key.autoPowerDbm.rawValue) as? Double ?? autoPowerConfig.thresholdRssi
+        homeAutoPowerOnDbm = defaults.object(forKey: Key.homeAutoPowerOnDbm.rawValue) as? Double ?? autoPowerConfig.homeOnRssi
         lightsAfterDark = defaults.object(forKey: Key.lightsAfterDark.rawValue) as? Bool ?? true
         home = (defaults.array(forKey: Key.home.rawValue) as? [Double]).flatMap { saved in
             saved.count == 2 ? CLLocationCoordinate2D(latitude: saved[0], longitude: saved[1]) : nil

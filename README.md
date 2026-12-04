@@ -95,7 +95,7 @@ stateDiagram-v2
 
 ### Auto power
 
-Off by default (Settings → Power). Walk away from the parked bike and it switches off; come back and it switches on. The app judges distance by Bluetooth signal strength, against the "On/off at" setting. It never switches on near home, a spot you set in Settings → Power, so the bike stays off in the garage. Each switch posts a notification. It needs the app running, and iOS can suspend it between rides.
+Off by default (Settings → Power). Walk away from the parked bike and it switches off; come back and it switches on. The app judges distance by Bluetooth signal strength, against the "On/off at" setting. Near home, a spot you set in Settings → Power, it waits until you're closer before switching on, so walking past the garage doesn't wake the bike. Each switch posts a notification. It needs the app running, and iOS can suspend it between rides.
 
 ### Light after dark
 
@@ -182,7 +182,7 @@ Power on works because the C21 keeps answering Bluetooth while off. The app only
 
 ### Auto power rule
 
-The app reads the link's signal strength (RSSI) every poll; the Ride screen shows it next to the Bluetooth icon. One threshold, "On/off at" (default −70 dBm), separates near from away. Switching on needs two readings in a row at or above it, so one stray strong reading can't trigger it. Settings → Power shows the rule's state.
+The app reads the link's signal strength (RSSI) every poll; the Ride screen shows it next to the Bluetooth icon. "On/off at" (default −60 dBm) separates near from away. Near home, switching on uses "On at home at" (default −50 dBm) instead; it can't be set weaker than "On/off at". Switching on needs two readings in a row at or above the threshold, so one stray strong reading can't trigger it. Settings → Power shows the rule's state.
 
 | State | Meaning | Next |
 |---|---|---|
@@ -190,9 +190,9 @@ The app reads the link's signal strength (RSSI) every poll; the Ride screen show
 | Armed | Walk-away check active | Leaving when below the threshold at 0 km/h |
 | Leaving | Below the threshold, counting | Switching off after 3 s |
 | Switching off | Off command sent (the bike doesn't acknowledge writes) | Away when the bike reports off; one resend after 3 s, then give up |
-| Away | Off because you left: auto-off, or the link dropped for at least 60 s | Switch on once the signal reaches the threshold, unless home |
+| Away | Off because you left: auto-off, or the link dropped for at least 60 s | Switch on once the signal reaches the threshold (the home one near home) |
 
-- **Home:** "Set home here" saves a GPS fix on the phone. Within 100 m of it the bike is never switched on; switch-off still works. The check uses iOS's last known position, usually where the last ride ended, so in practice it means "the bike is parked at home".
+- **Home:** "Set home here" saves a GPS fix on the phone. Within 100 m of it, switch-on uses the home threshold; switch-off is unchanged. The check uses iOS's last known position, usually where the last ride ended, so in practice it means "the bike is parked at home".
 - A disconnect the app asked for, an app relaunch, or switching the bike off by hand while staying near it never leads to an auto-on. Walking out of range for a minute after a manual switch-off does count as Away.
 - If you come back near the bike, or it moves, before a missed off command is resent, the resend is cancelled and the rule is Armed again.
 - Notifications show even with the app open. Permission is requested when the toggle is turned on.

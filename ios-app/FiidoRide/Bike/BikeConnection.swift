@@ -302,9 +302,10 @@ final class BikeConnection: NSObject {
             return
         }
         autoPower.config.thresholdRssi = settings.autoPowerDbm
+        autoPower.config.homeOnRssi = settings.homeAutoPowerOnDbm
         let wasSwitchingOff = if case .switchingOff = autoPower.status { true } else { false }
         let atHome = settings.home.map { location.isNear($0, within: AppSettings.homeRadiusMeters) } ?? false
-        let action = autoPower.update(stats, at: time, mayPowerOn: !atHome)
+        let action = autoPower.update(stats, at: time, atHome: atHome)
         if wasSwitchingOff, autoPower.status == .away { notify("\(bikeName ?? "Bike") switched off") }
         let signal = autoPower.rssi.map { formatted($0, "dBm", digits: 0) } ?? "–"
         switch action {
