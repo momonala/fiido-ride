@@ -6,7 +6,7 @@ import Observation
 @MainActor @Observable
 final class AppSettings {
     private enum Key: String {
-        case autoAssist, thresholdKmh, hysteresisKmh, ridingPollInterval, keepScreenOn, discoveryMode, autoPower, autoPowerDbm, homeAutoPowerOnDbm, lightsAfterDark, home
+        case autoAssist, thresholdKmh, hysteresisKmh, ridingPollInterval, keepScreenOn, discoveryMode, autoPower, autoPowerNotifications, autoPowerDbm, homeAutoPowerOnDbm, lightsAfterDark, home
     }
 
     var autoAssist: Bool { didSet { store(autoAssist, .autoAssist) } }
@@ -16,6 +16,7 @@ final class AppSettings {
     var keepScreenOn: Bool { didSet { store(keepScreenOn, .keepScreenOn) } }
     var discoveryMode: Bool { didSet { store(discoveryMode, .discoveryMode) } }
     var autoPower: Bool { didSet { store(autoPower, .autoPower) } }
+    var autoPowerNotifications: Bool { didSet { store(autoPowerNotifications, .autoPowerNotifications) } }
     var autoPowerDbm: Double {
         didSet {
             store(autoPowerDbm, .autoPowerDbm)
@@ -64,6 +65,7 @@ final class AppSettings {
         keepScreenOn = defaults.object(forKey: Key.keepScreenOn.rawValue) as? Bool ?? true
         discoveryMode = defaults.object(forKey: Key.discoveryMode.rawValue) as? Bool ?? true
         autoPower = defaults.object(forKey: Key.autoPower.rawValue) as? Bool ?? false
+        autoPowerNotifications = defaults.object(forKey: Key.autoPowerNotifications.rawValue) as? Bool ?? true
         let autoPowerConfig = AutoPowerConfig()
         autoPowerDbm = defaults.object(forKey: Key.autoPowerDbm.rawValue) as? Double ?? autoPowerConfig.thresholdRssi
         homeAutoPowerOnDbm = defaults.object(forKey: Key.homeAutoPowerOnDbm.rawValue) as? Double ?? autoPowerConfig.homeOnRssi

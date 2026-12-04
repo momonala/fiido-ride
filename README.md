@@ -95,7 +95,7 @@ stateDiagram-v2
 
 ### Auto power
 
-Off by default (Settings → Power). Walk away from the parked bike and it switches off; come back and it switches on. The app judges distance by Bluetooth signal strength, against the "On/off at" setting. Near home, a spot you set in Settings → Power, it waits until you're closer before switching on, so walking past the garage doesn't wake the bike. Each switch posts a notification. It needs the app running, and iOS can suspend it between rides.
+Off by default (Settings → Power). Walk away from the parked bike and it switches off; come back and it switches on. The app judges distance by Bluetooth signal strength, against the "On/off at" setting. Near home, a spot you set in Settings → Power, it waits until you're closer before switching on, so walking past the garage doesn't wake the bike. Each switch posts one notification, unless Notifications is off. It needs the app running, and iOS can suspend it between rides.
 
 ### Light after dark
 
@@ -195,7 +195,8 @@ The app reads the link's signal strength (RSSI) every poll; the Ride screen show
 - **Home:** "Set home here" saves a GPS fix on the phone. Within 100 m of it, switch-on uses the home threshold; switch-off is unchanged. The check uses iOS's last known position, usually where the last ride ended, so in practice it means "the bike is parked at home".
 - A disconnect the app asked for, an app relaunch, or switching the bike off by hand while staying near it never leads to an auto-on. Walking out of range for a minute after a manual switch-off does count as Away.
 - If you come back near the bike, or it moves, before a missed off command is resent, the resend is cancelled and the rule is Armed again.
-- Notifications show even with the app open. Permission is requested when the toggle is turned on.
+- A switch-off posts one notification once the bike reports off (with the signal that triggered it), or one saying it didn't switch off after the resend. Switch-on posts one when the command is sent.
+- Notifications show even with the app open. Permission is requested when auto power or Notifications is turned on.
 - Timings live in `AutoPowerConfig` (FiidoKit).
 
 ### Sunset calculation

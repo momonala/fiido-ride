@@ -39,6 +39,7 @@ final class BikeConnection: NSObject {
     @ObservationIgnored private var session: Session?
     @ObservationIgnored private var autoEco: AutoEco
     private var autoPower: AutoPower
+    @ObservationIgnored private var switchOffSignal = "–"
     @ObservationIgnored private var discoveryIndex = 0
 
     private static let advertisedService = CBUUID(string: "C3E60203-E966-1000-8000-BE99C223DF6A")
@@ -306,14 +307,14 @@ final class BikeConnection: NSObject {
         let wasSwitchingOff = if case .switchingOff = autoPower.status { true } else { false }
         let atHome = settings.home.map { location.isNear($0, within: AppSettings.homeRadiusMeters) } ?? false
         let action = autoPower.update(stats, at: time, atHome: atHome)
-        if wasSwitchingOff, autoPower.status == .away { notify("\(bikeName ?? "Bike") switched off") }
+        if wasSwitchingOff, autoPower.status == .away { notify("\(bikeName ?? "Bike") switched off", "Signal \(switchOffSignal)") }
         let signal = autoPower.rssi.map { formatted($0, "dBm", digits: 0) } ?? "–"
         switch action {
         case .powerOn:
             notify("Switching on", "Signal \(signal)")
             setPower(true)
         case .powerOff:
-            notify(wasSwitchingOff ? "Retrying switch-off" : "Switching off", "Signal \(signal)")
+            if !wasSwitchingOff { switchOffSignal = signal }
             setPower(false)
         case .gaveUp:
             notify("\(bikeName ?? "Bike") didn't switch off")
@@ -330,6 +331,7 @@ final class BikeConnection: NSObject {
     }
 
     private func notify(_ title: String, _ body: String = "") {
+        guard settings.autoPowerNotifications else { return }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body

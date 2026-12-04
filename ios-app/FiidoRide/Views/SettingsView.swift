@@ -40,10 +40,14 @@ struct SettingsView: View {
                 Section("Power") {
                     Toggle("Auto power by proximity", isOn: $settings.autoPower)
                         .onChange(of: settings.autoPower) { _, on in
-                            if on { UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in } }
+                            if on, settings.autoPowerNotifications { requestNotificationPermission() }
                         }
                     if settings.autoPower {
                         LabeledContent("State", value: bike.autoPowerStatus?.label ?? "–")
+                        Toggle("Notifications", isOn: $settings.autoPowerNotifications)
+                            .onChange(of: settings.autoPowerNotifications) { _, on in
+                                if on { requestNotificationPermission() }
+                            }
                         WheelRow(title: "On/off at", selection: $settings.autoPowerDbm,
                                  values: stride(from: -40.0, through: -100, by: -1).map { $0 }, unit: "dBm")
                         if settings.home != nil {
@@ -154,6 +158,10 @@ struct SettingsView: View {
         } catch {
             failure = error.localizedDescription
         }
+    }
+
+    private func requestNotificationPermission() {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 }
 
