@@ -24,6 +24,17 @@ extension AssistLevel {
         case .turboPlus: .neonViolet
         }
     }
+
+    var traceColor: Color {
+        switch self {
+        case .off: .gray
+        case .eco: .green
+        case .normal: .blue
+        case .sport: .orange
+        case .turbo: .pink
+        case .turboPlus: .purple
+        }
+    }
 }
 
 extension BikeConnection.Link {

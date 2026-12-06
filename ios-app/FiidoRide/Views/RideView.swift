@@ -69,7 +69,7 @@ private struct HUDView: View {
                 .padding(.top, 24)
                 Spacer()
 
-                SpeedTrace(points: bike.trace.points, window: bike.trace.window)
+                SpeedTrace(points: bike.trace.points, window: bike.trace.window, color: bike.displayedLevel?.traceColor ?? .blue)
                     .frame(height: 144)
             }
             .contentShape(.rect)
@@ -147,6 +147,7 @@ private struct StatusColumn: View {
 private struct SpeedTrace: View {
     let points: [TracePoint]
     let window: TimeInterval
+    let color: Color
 
     var body: some View {
         let end = points.last?.time ?? .now
@@ -154,7 +155,7 @@ private struct SpeedTrace: View {
             LineMark(x: .value("Time", point.time), y: .value("Speed", point.speedKmh))
                 .interpolationMethod(.monotone)
                 .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
-                .foregroundStyle(.primary)
+                .foregroundStyle(color)
         }
         .chartXScale(domain: end.addingTimeInterval(-window)...end)
         .chartXAxis(.hidden)
