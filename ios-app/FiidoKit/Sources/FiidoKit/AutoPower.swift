@@ -5,7 +5,7 @@ public struct AutoPowerConfig: Sendable {
     public var thresholdRssi: Double = -60
     /// Replaces `thresholdRssi` for switching on near home.
     public var homeOnRssi: Double = -50
-    public var awayFor: TimeInterval = 3
+    public var awayFor: TimeInterval = 2
     public var absenceForArrival: TimeInterval = 60
     public var retryAfter: TimeInterval = 3
     public var maxAttempts = 2

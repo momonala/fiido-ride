@@ -188,7 +188,7 @@ The app reads the link's signal strength (RSSI) every poll; the Ride screen show
 |---|---|---|
 | Waiting | Bike off but not Away, or on and not yet near or moved since switch-on | Armed once the signal reaches the threshold or the bike moves |
 | Armed | Walk-away check active | Leaving when below the threshold at 0 km/h |
-| Leaving | Below the threshold, counting | Switching off after 3 s |
+| Leaving | Below the threshold, counting | Switching off after 2 s |
 | Switching off | Off command sent (the bike doesn't acknowledge writes) | Away when the bike reports off; one resend after 3 s, then give up |
 | Away | Off because you left: auto-off, or the link dropped for at least 60 s | Switch on once the signal reaches the threshold (the home one near home) |
 
