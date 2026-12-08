@@ -97,7 +97,6 @@ struct SettingsView: View {
                 }
 
                 Section("Data") {
-                    if let sync = MacSync.configured { SyncButton(sync: sync) }
                     ExportButton()
                         .labelStyle(.titleOnly)
                     Button("Delete all rides", role: .destructive) { confirmingDelete = true }
@@ -281,71 +280,5 @@ private struct HomeRow: View {
         } else {
             failure = "No GPS fix."
         }
-    }
-}
-
-private struct SyncButton: View {
-    let sync: MacSync
-    @State private var started: Date?
-    @State private var step: MacSync.Step?
-    @AppStorage("lastMacSync") private var lastSynced: Double = 0
-    @State private var failure: String?
-
-    var body: some View {
-        Button {
-            Task { await run() }
-        } label: {
-            LabeledContent("Sync to Mac") {
-                if started == nil, lastSynced > 0 {
-                    Text(Date(timeIntervalSince1970: lastSynced), format: .dateTime.day().month().hour().minute())
-                }
-            }
-        }
-        .disabled(started != nil)
-        .failureAlert("Sync failed", message: $failure)
-        if let started {
-            TimelineView(.periodic(from: started, by: 1)) { context in
-                SyncProgress(step: step, elapsed: context.date.timeIntervalSince(started))
-            }
-        }
-    }
-
-    private func run() async {
-        started = .now
-        step = nil
-        defer { started = nil }
-        do {
-            try await sync.run { step = $0 }
-            lastSynced = Date.now.timeIntervalSince1970
-        } catch {
-            failure = error.localizedDescription
-        }
-    }
-}
-
-/// tqdm-style line: `██████░░░░░░  3/6  Copying index  4s`.
-private struct SyncProgress: View {
-    let step: MacSync.Step?
-    let elapsed: TimeInterval
-    private static let width = 16
-
-    var body: some View {
-        let done = step.map { $0.number - 1 } ?? 0
-        let total = step?.total ?? 1
-        let filled = Self.width * done / max(total, 1)
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                Text(String(repeating: "█", count: filled) + String(repeating: "░", count: Self.width - filled))
-                    .foregroundStyle(Color.accentColor)
-                Text("\(step?.number ?? 0)/\(step?.total ?? 0)")
-                Spacer()
-                Text("\(Int(elapsed))s")
-                    .foregroundStyle(.secondary)
-            }
-            Text(step?.label ?? "Connecting")
-                .foregroundStyle(.secondary)
-        }
-        .font(.footnote.monospaced())
-        .monospacedDigit()
     }
 }

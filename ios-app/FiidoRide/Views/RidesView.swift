@@ -62,6 +62,17 @@ private struct GroupRow: View {
                 Text(group.title).font(.headline)
                 if group.isOpen {
                     Text("Live").font(.caption.bold()).foregroundStyle(.green)
+                } else if UploadEndpoint.configured != nil {
+                    Spacer()
+                    if group.rides.contains(where: \.awaitsUpload) {
+                        Image(systemName: "icloud.and.arrow.up")
+                            .imageScale(.small)
+                            .foregroundStyle(.secondary)
+                    } else if group.rides.allSatisfy({ $0.uploadedAt != nil }) {
+                        Image(systemName: "checkmark.icloud")
+                            .imageScale(.small)
+                            .foregroundStyle(.green)
+                    }
                 }
             }
             HStack(spacing: 14) {

@@ -14,6 +14,11 @@ final class Ride {
     var endBattery: Int
     var maxSpeedKmh: Double
     var isOpen: Bool
+    var uploadedAt: Date?
+    /// A ride without GPS: Incognita's `/dump` can't take it.
+    var uploadSkipped = false
+
+    var awaitsUpload: Bool { !isOpen && uploadedAt == nil && !uploadSkipped }
 
     init(start: Date, odometerKm: Double, battery: Int) {
         id = UUID()

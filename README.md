@@ -1,6 +1,6 @@
 # Fiido Ride
 
-An iOS app for the Fiido C21 e-bike. It talks to the bike over Bluetooth, shows a riding HUD, logs every frame of telemetry to an on-phone database, keeps the assist level in Eco above a set speed (Auto-Eco) and can switch the bike on and off as you walk up to it or away from it. Rides sync to a Mac as SQLite.
+An iOS app for the Fiido C21 e-bike. It talks to the bike over Bluetooth, shows a riding HUD, logs every frame of telemetry to an on-phone database, keeps the assist level in Eco above a set speed (Auto-Eco) and can switch the bike on and off as you walk up to it or away from it. Each finished ride uploads to [Incognita](https://github.com/momonala/incognita), and the Mac pulls rides from there into SQLite.
 
 The bike's hardware mods (tail light) live in [momonala/fiido-c21](https://github.com/momonala/fiido-c21).
 
@@ -23,20 +23,20 @@ For development, `cd ios-app && xcodegen generate && open FiidoRide.xcodeproj`. 
 
 On first launch, allow Bluetooth and location, and set location to "Always" in iOS Settings so GPS can start with the phone in a pocket. Close the official Fiido app first: the bike accepts only one Bluetooth connection at a time.
 
-Sync rides to this Mac (once). It needs `uv` and a `.env` in the repo root:
+Ride upload needs the Incognita data API's host and token in a `.env` in the repo root (the token is Incognita's `TRACE_API_TOKEN`):
 
 ```bash
-brew install uv
 cat > .env <<EOF
-SYNC_HOST=$(scutil --get LocalHostName).local
-SYNC_PORT=8765
-SYNC_TOKEN=$(openssl rand -hex 16)
-SYNC_DEVICE=<your iPhone's name>
+TRACE_HOST=trace.mnalavadi.org
+TRACE_API_TOKEN=<Incognita's TRACE_API_TOKEN>
 EOF
-sync/install.sh
 ```
 
-This installs a launchd agent that keeps `sync/server.py` running. One sync by hand: `sync/sync.sh`.
+Pull uploaded rides into `data/fiido.sqlite` (needs `ssh pi-cloud`):
+
+```bash
+sync/sync.sh
+```
 
 Protocol and rule tests run on the Mac:
 
@@ -46,7 +46,7 @@ cd ios-app/FiidoKit && swift test
 
 ## How it works
 
-The phone talks to the bike over Bluetooth, like the official Fiido app. It reads speed, distance, battery and assist level, and sends commands back: assist level, power and light. Every ride is saved on the phone with its GPS track, and can be synced to a Mac.
+The phone talks to the bike over Bluetooth, like the official Fiido app. It reads speed, distance, battery and assist level, and sends commands back: assist level, power and light. Every ride is saved on the phone with its GPS track and uploaded to Incognita, where the Mac picks it up.
 
 ```mermaid
 flowchart LR
@@ -56,10 +56,12 @@ flowchart LR
         auto["Auto-Eco and<br/>auto power"]
         log["Ride log<br/>with GPS"]
     end
+    incognita[("Incognita<br/>on the Pi")]
     mac[("Mac<br/>SQLite")]
     bike -- "speed, distance,<br/>battery, level" --> phone
     phone -- "assist level,<br/>power, light" --> bike
-    log -- "Sync to Mac" --> mac
+    log -- "upload" --> incognita
+    incognita -- "sync.sh" --> mac
 ```
 
 ### Ride screen
@@ -117,9 +119,9 @@ Settings has an odometer card that's specific to this bike. It was bought used, 
 
 The app sticks to the first bike it connects to. Settings → Connection → "Forget bike" drops it and pairs with the next Fiido in range; rides are kept. Keep other C21s out of range while pairing (they advertise even when off), and turn auto power off on someone else's bike.
 
-### Sync to the Mac
+### Upload
 
-Settings → Data → "Sync to Mac" copies every ride to `data/fiido.sqlite` on this Mac and shows a progress bar. Phone and Mac need to be on the same Wi-Fi. "Export CSV" in the same section shares the data as CSV files instead.
+Each ride uploads to Incognita when it closes. In the Rides list, a grey cloud marks a ride still waiting to upload, for example after a ride with no signal, and a green cloud with a check marks one that's on Incognita; the app tries again on every launch and every return to the foreground. A ride without GPS isn't uploaded. `sync/sync.sh` then pulls the uploaded rides into `data/fiido.sqlite` on the Mac. Settings → Data → "Export CSV" shares the phone's rides as CSV files instead.
 
 ## Technical details
 
@@ -216,11 +218,16 @@ On an off-to-on switch, the app turns the light on if the sun is below −0.833�
 - Climb and descent come from GPS altitude, smoothed over recent fixes and ignoring small swings.
 - Day and charge charts are averaged down to a fixed number of points.
 
-### Sync internals
+### Upload internals
 
-`sync/sync.sh` copies the SwiftData store (`default.store` plus its `-wal` and `-shm` files) out of the app's container with `xcrun devicectl device copy from`. That uses the same Wi-Fi pairing as deploys, so the app needs no sync code of its own beyond the button. The files land in a temp folder, `fiido-convert` (in FiidoKit) turns them into `data/fiido.sqlite`, and only then is the raw copy kept in `data/raw/`. A copy broken by a write mid-copy never replaces the last good one. The SQLite file has tables `rides`, `frames` (register as `0x..` text, raw payload blobs), `gps` and `telemetry` (decoded like `telemetry.csv`). Times are ISO 8601 UTC text.
+The app posts each closed ride to Incognita's Overland endpoint, `POST https://<TRACE_HOST>/dump`, with the token as a bearer header. Incognita stores the body as sent, gzipped, under `incognita_raw_data/YYYY/MM/DD/HH/`, and loads `locations` into its GPS history; it ignores `fiido_ride`. The body is built by `RideUpload` in FiidoKit:
 
-The app's "Sync to Mac" button calls `GET http://<SYNC_HOST>:<SYNC_PORT>/sync` with the token as a bearer header; `server.py` answers 404 to anything else. Log: `~/Library/Logs/fiido-sync.log`. `sync.sh` assumes Xcode is at `/Applications/Xcode.app`.
+- `locations`: every GPS fix as an Overland point, tagged `"motion": ["cycling"]`. `timestamp` is whole seconds because Incognita's map parser accepts nothing else, and `speed` is in m/s; `fiido_time` keeps the exact time.
+- `fiido_ride`: the ride summary and every raw frame as `[time, register, payload hex]`.
+
+Incognita names the file after the first and last fix and the fix count, so re-sending a ride is skipped there, and the app marks a ride uploaded (`Ride.uploadedAt`) only on a 200.
+
+`sync/sync.sh` finds files changed on the Pi since the last pull that contain `fiido_ride`, copies them to `data/rides/` as JSON, and `fiido-convert` (in FiidoKit) rebuilds `data/fiido.sqlite` from that folder. The SQLite file has tables `rides`, `frames` (register as `0x..` text, raw payload blobs), `gps` and `telemetry` (decoded like `telemetry.csv`). Times are ISO 8601 UTC text.
 
 ### Weather
 
@@ -232,7 +239,7 @@ The `bluetooth-central` and `location` background modes keep the app alive while
 
 ## Configuration
 
-- **`.env`** (repo root, gitignored): `SYNC_HOST`, `SYNC_PORT`, `SYNC_TOKEN` and `SYNC_DEVICE`, as in Quick start. `server.py` and `sync.sh` read it, and `ios-app/Config.xcconfig` includes it, so the app build picks up host, port and token. Gotcha: because of that include, use plain `KEY=value` lines only; a `#` comment line breaks the build. Without the file the Sync button is hidden.
+- **`.env`** (repo root, gitignored): `TRACE_HOST` and `TRACE_API_TOKEN`, as in Quick start. `ios-app/Config.xcconfig` includes it, so the app build picks them up; without them the app doesn't upload. Gotchas: because of that include, use plain `KEY=value` lines only, since a `#` comment line breaks the build, and give a host, not a URL, since `//` starts an xcconfig comment.
 - **In-app settings** are stored in `UserDefaults`; the keys and defaults are in [`AppSettings.swift`](ios-app/FiidoRide/AppSettings.swift). Rule defaults come from FiidoKit ([`AutoEcoConfig`](ios-app/FiidoKit/Sources/FiidoKit/AutoEco.swift), [`AutoPowerConfig`](ios-app/FiidoKit/Sources/FiidoKit/AutoPower.swift)).
 - **Bike-specific values:** `ios-app/Local.xcconfig`, gitignored so they stay out of this public repo:
   - `BIKE_SERIAL = <number>`. Without it the Serial row is hidden.
@@ -251,13 +258,12 @@ The `bluetooth-central` and `location` background modes keep the app alive while
 │   ├── FiidoKit/                Swift package, no Bluetooth or UI code
 │   │   ├── Sources/FiidoKit/    frames, register decoding, telemetry rows, Auto-Eco and auto power
 │   │   │                        rules, sun position, elevation and speed-density maths
-│   │   ├── Sources/FiidoConvert/  fiido-convert: app store → SQLite, used by the Mac sync
+│   │   ├── Sources/FiidoConvert/  fiido-convert: pulled ride files → SQLite
 │   │   └── Tests/FiidoKitTests/ tests against a real C21 capture
 │   └── FiidoRide/               the app
 │       ├── Bike/                CoreBluetooth connection and poll loop, location tracker
-│       ├── Storage/             SwiftData models, day/charge grouping, ride recorder, CSV export, Mac sync
+│       ├── Storage/             SwiftData models, day/charge grouping, ride recorder, CSV export, upload
 │       └── Views/               RideView, RidesView, SettingsView (one per tab) and Shared
-├── sync/                        Mac side: sync.sh (pull and convert), server.py (listener),
-│                                install.sh (launchd agent)
-└── data/                        gitignored: the synced database; holds GPS tracks, never committed
+├── sync/sync.sh                 pull uploaded rides from the Pi and convert them
+└── data/                        gitignored: pulled rides and the database; holds GPS tracks, never committed
 ```

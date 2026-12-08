@@ -2,8 +2,8 @@ import FiidoKit
 import Foundation
 import SQLite3
 
-/// Converts a copy of the app's SwiftData store into a plain SQLite file:
-/// `fiido-convert <default.store> <fiido.sqlite>`. Prints row counts as JSON.
+/// Converts a folder of uploaded rides (one `.json` body per ride, as sent to Incognita) into a plain SQLite file:
+/// `fiido-convert <ride folder> <fiido.sqlite>`. Prints row counts as JSON.
 
 struct ConvertError: Error, CustomStringConvertible {
     let description: String
@@ -14,9 +14,8 @@ nonisolated(unsafe) private let transient = unsafeBitCast(-1, to: sqlite3_destru
 final class Database {
     private var handle: OpaquePointer?
 
-    init(path: String, readOnly: Bool) throws {
-        let flags = readOnly ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE
-        guard sqlite3_open_v2(path, &handle, flags, nil) == SQLITE_OK else {
+    init(creating path: String) throws {
+        guard sqlite3_open_v2(path, &handle, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil) == SQLITE_OK else {
             throw ConvertError(description: "open \(path): \(String(cString: sqlite3_errmsg(handle)))")
         }
     }
@@ -25,12 +24,6 @@ final class Database {
 
     func execute(_ sql: String) throws {
         guard sqlite3_exec(handle, sql, nil, nil, nil) == SQLITE_OK else { throw error(sql) }
-    }
-
-    func query(_ sql: String, row: (OpaquePointer) throws -> Void) throws {
-        let statement = try prepare(sql)
-        defer { sqlite3_finalize(statement) }
-        while sqlite3_step(statement) == SQLITE_ROW { try row(statement) }
     }
 
     func insert(into table: String, columns: [String], rows: [[ExportValue?]]) throws {
@@ -65,31 +58,12 @@ final class Database {
     }
 }
 
-/// SwiftData (Core Data) stores dates as seconds since 2001 and UUIDs as 16-byte blobs.
-enum Column {
-    static func date(_ statement: OpaquePointer, _ index: Int32) -> Date {
-        Date(timeIntervalSinceReferenceDate: sqlite3_column_double(statement, index))
-    }
-
-    static func uuid(_ statement: OpaquePointer, _ index: Int32) throws -> String {
-        let bytes = blob(statement, index)
-        guard bytes.count == 16 else { throw ConvertError(description: "UUID column holds \(bytes.count) bytes") }
-        return UUID(uuid: (bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
-                           bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15])).uuidString
-    }
-
-    static func blob(_ statement: OpaquePointer, _ index: Int32) -> [UInt8] {
-        guard let pointer = sqlite3_column_blob(statement, index) else { return [] }
-        return [UInt8](UnsafeRawBufferPointer(start: pointer, count: Int(sqlite3_column_bytes(statement, index))))
-    }
-}
-
 func iso(_ date: Date) -> ExportValue {
     .text(date.exportTimestamp)
 }
 
 let rideColumns = ["id", "start", "end", "start_odometer_km", "end_odometer_km", "distance_km",
-                   "start_battery_pct", "end_battery_pct", "max_speed_kmh", "is_open"]
+                   "start_battery_pct", "end_battery_pct", "max_speed_kmh"]
 let perRide = ["ride_id", "time"]
 
 /// Column types come from the bound values; SQLite stores each as given.
@@ -103,65 +77,45 @@ let schema = """
     CREATE INDEX telemetry_ride_time ON telemetry (ride_id, time);
     """
 
-func convert(store: String, output: String) throws -> [String: Int] {
-    let source = try Database(path: store, readOnly: true)
-    try source.query("PRAGMA quick_check") { row in
-        let result = String(cString: sqlite3_column_text(row, 0))
-        guard result == "ok" else { throw ConvertError(description: "copied store is inconsistent: \(result)") }
-    }
+func convert(rideFolder: String, output: String) throws -> [String: Int] {
+    let folder = URL(filePath: rideFolder)
+    let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        .filter { $0.pathExtension == "json" }
+    let uploads = try files.map { file in
+        do {
+            return try RideUpload.decoded(from: Data(contentsOf: file))
+        } catch {
+            throw ConvertError(description: "\(file.lastPathComponent): \(error)")
+        }
+    }.sorted { $0.summary.start < $1.summary.start }
 
-    var rides: [[ExportValue?]] = []
-    try source.query("""
-        SELECT ZID, ZSTART, ZEND, ZSTARTODOMETERKM, ZENDODOMETERKM, ZSTARTBATTERY, ZENDBATTERY, ZMAXSPEEDKMH, ZISOPEN
-        FROM ZRIDE ORDER BY ZSTART
-        """) { row in
-        let startKm = sqlite3_column_double(row, 3)
-        let endKm = sqlite3_column_double(row, 4)
-        rides.append([
-            .text(try Column.uuid(row, 0)), iso(Column.date(row, 1)), iso(Column.date(row, 2)),
-            .double(startKm), .double(endKm), .double(endKm - startKm),
-            .int(Int(sqlite3_column_int64(row, 5))), .int(Int(sqlite3_column_int64(row, 6))),
-            .double(sqlite3_column_double(row, 7)), .bool(sqlite3_column_int64(row, 8) != 0),
-        ])
-    }
-
-    var fixesByRide: [String: [GPSFix]] = [:]
-    try source.query("""
-        SELECT ZRIDEID, ZTIME, ZLATITUDE, ZLONGITUDE, ZALTITUDE, ZSPEEDKMH, ZCOURSE, ZHORIZONTALACCURACY
-        FROM ZLOCATIONPOINT ORDER BY ZRIDEID, ZTIME
-        """) { row in
-        fixesByRide[try Column.uuid(row, 0), default: []].append(GPSFix(
-            time: Column.date(row, 1), latitude: sqlite3_column_double(row, 2), longitude: sqlite3_column_double(row, 3),
-            altitude: sqlite3_column_double(row, 4), speedKmh: sqlite3_column_double(row, 5),
-            course: sqlite3_column_double(row, 6), horizontalAccuracy: sqlite3_column_double(row, 7)))
-    }
-
-    var framesByRide: [String: [StoredFrame]] = [:]
-    try source.query("SELECT ZRIDEID, ZTIME, ZREGISTER, ZPAYLOAD FROM ZRAWFRAME ORDER BY ZRIDEID, ZTIME") { row in
-        framesByRide[try Column.uuid(row, 0), default: []].append(StoredFrame(
-            time: Column.date(row, 1), register: UInt8(truncatingIfNeeded: sqlite3_column_int64(row, 2)),
-            payload: Column.blob(row, 3)))
+    let rides: [[ExportValue?]] = uploads.map { upload in
+        let ride = upload.summary
+        return [
+            .text(ride.id.uuidString), iso(ride.start), iso(ride.end),
+            .double(ride.startOdometerKm), .double(ride.endOdometerKm), .double(ride.endOdometerKm - ride.startOdometerKm),
+            .int(ride.startBattery), .int(ride.endBattery), .double(ride.maxSpeedKmh),
+        ]
     }
 
     let partial = output + ".partial"
     try? FileManager.default.removeItem(atPath: partial)
-    let target = try Database(path: partial, readOnly: false)
+    let target = try Database(creating: partial)
     try target.execute(schema)
     try target.execute("BEGIN")
     try target.insert(into: "rides", columns: rideColumns, rows: rides)
     var counts = ["rides": rides.count, "frames": 0, "gps": 0, "telemetry": 0]
-    for (ride, fixes) in fixesByRide {
+    for upload in uploads {
+        let ride = ExportValue.text(upload.summary.id.uuidString)
+        let telemetry = TelemetryRow.rows(frames: upload.frames, fixes: upload.fixes)
         try target.insert(into: "gps", columns: perRide + GPSFix.columns,
-                          rows: fixes.map { [.text(ride), iso($0.time)] + $0.values })
-        counts["gps", default: 0] += fixes.count
-    }
-    for (ride, frames) in framesByRide {
+                          rows: upload.fixes.map { [ride, iso($0.time)] + $0.values })
         try target.insert(into: "frames", columns: perRide + StoredFrame.columns,
-                          rows: frames.map { [.text(ride), iso($0.time)] + $0.values })
-        let telemetry = TelemetryRow.rows(frames: frames, fixes: fixesByRide[ride] ?? [])
+                          rows: upload.frames.map { [ride, iso($0.time)] + $0.values })
         try target.insert(into: "telemetry", columns: perRide + TelemetryRow.columns,
-                          rows: telemetry.map { [.text(ride), iso($0.time)] + $0.values })
-        counts["frames", default: 0] += frames.count
+                          rows: telemetry.map { [ride, iso($0.time)] + $0.values })
+        counts["gps", default: 0] += upload.fixes.count
+        counts["frames", default: 0] += upload.frames.count
         counts["telemetry", default: 0] += telemetry.count
     }
     try target.execute("COMMIT")
@@ -173,11 +127,11 @@ func convert(store: String, output: String) throws -> [String: Int] {
 
 let arguments = CommandLine.arguments
 guard arguments.count == 3 else {
-    FileHandle.standardError.write(Data("usage: fiido-convert <default.store> <fiido.sqlite>\n".utf8))
+    FileHandle.standardError.write(Data("usage: fiido-convert <ride folder> <fiido.sqlite>\n".utf8))
     exit(2)
 }
 do {
-    let counts = try convert(store: arguments[1], output: arguments[2])
+    let counts = try convert(rideFolder: arguments[1], output: arguments[2])
     let json = try JSONSerialization.data(withJSONObject: counts, options: .sortedKeys)
     print(String(decoding: json, as: UTF8.self))
 } catch {

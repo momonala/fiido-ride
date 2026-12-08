@@ -16,7 +16,7 @@ configFiles:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.5.0"
+    MARKETING_VERSION: "0.6.0"
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: 52K2BR328Z
@@ -40,12 +40,8 @@ targets:
         FiidoBikeSerial: $(BIKE_SERIAL)
         FiidoPurchaseOdometerKm: $(PURCHASE_ODOMETER_KM)
         FiidoOldDisplayKm: $(OLD_DISPLAY_KM)
-        FiidoSyncHost: $(SYNC_HOST)
-        FiidoSyncPort: $(SYNC_PORT)
-        FiidoSyncToken: $(SYNC_TOKEN)
-        NSLocalNetworkUsageDescription: Sends rides to your Mac on the home network.
-        NSAppTransportSecurity:
-          NSAllowsLocalNetworking: true
+        FiidoTraceHost: $(TRACE_HOST)
+        FiidoTraceToken: $(TRACE_API_TOKEN)
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIBackgroundModes: [bluetooth-central, location]

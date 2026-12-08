@@ -4,6 +4,7 @@ import SwiftUI
 @main
 struct FiidoRideApp: App {
     private let container: ModelContainer
+    private let uploads: RideUploads?
     @State private var settings: AppSettings
     @State private var location: LocationTracker
     @State private var recorder: RideRecorder
@@ -18,8 +19,10 @@ struct FiidoRideApp: App {
         }
         let settings = AppSettings()
         let location = LocationTracker()
-        let recorder = RideRecorder(context: container.mainContext, location: location)
+        let uploads = RideUploads(container: container)
+        let recorder = RideRecorder(context: container.mainContext, location: location, uploads: uploads)
         self.container = container
+        self.uploads = uploads
         _settings = State(initialValue: settings)
         _location = State(initialValue: location)
         _recorder = State(initialValue: recorder)
@@ -28,7 +31,7 @@ struct FiidoRideApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            RootView(uploads: uploads)
                 .environment(settings)
                 .environment(location)
                 .environment(recorder)
@@ -39,7 +42,9 @@ struct FiidoRideApp: App {
 }
 
 struct RootView: View {
+    let uploads: RideUploads?
     @Environment(LocationTracker.self) private var location
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         TabView {
@@ -49,5 +54,8 @@ struct RootView: View {
         }
         .tabBarMinimizeBehavior(.onScrollDown)
         .task { location.requestAuthorization() }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .active { uploads?.start() }
+        }
     }
 }

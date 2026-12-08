@@ -1,39 +1,33 @@
 #!/usr/bin/env bash
-# Copy Fiido Ride's database off the iPhone and convert it to data/fiido.sqlite.
-# Prints "step <n> <total> <label>" before each stage, then the converter's row counts as JSON.
+# Pull the rides Fiido Ride uploaded to Incognita off the Pi and rebuild data/fiido.sqlite.
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
-set -a; source "$repo/.env"; set +a
-export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
+pi="pi-cloud"
+raw="/home/mnalavadi/incognita/incognita_raw_data"
+rides="$repo/data/rides"
+last_pull="$rides/.last-pull"
+first_upload_day="2026-12-08"
 
-store_dir="Library/Application Support"
+mkdir -p "$rides"
+since="$(cat "$last_pull" 2>/dev/null || echo "$first_upload_day")"
+started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 pulled="$(mktemp -d)"
 trap 'rm -rf "$pulled"' EXIT
 
-pull() {
-    xcrun devicectl device copy from --quiet --device "$SYNC_DEVICE" \
-        --domain-type appDataContainer --domain-identifier org.mnalavadi.FiidoRide \
-        --source "$store_dir/$1" --destination "$pulled/$1" >/dev/null
-}
+# Incognita names each file after its first GPS fix, so only the content marks it as a ride.
+# zgrep exits 1 when nothing matches, hence the true; a missing folder still fails the cd.
+ssh "$pi" "cd '$raw' && { find . -name '*.geojson.gz' -newermt '$since' -print0 | xargs -0 -r zgrep -l '\"fiido_ride\"'; true; }" \
+    > "$pulled/list"
+echo "$(wc -l < "$pulled/list" | tr -d ' ') ride file(s) since $since"
 
-step() { echo "step $1 6 $2"; }
+if [ -s "$pulled/list" ]; then
+    rsync -a --files-from="$pulled/list" "$pi:$raw/" "$pulled/raw/"
+    while read -r file; do
+        gunzip -c "$pulled/raw/$file" > "$rides/$(basename "$file" .geojson.gz).json"
+    done < "$pulled/list"
+fi
 
-step 1 "Copying database"
-pull default.store
-# SQLite folds these into the main file now and then, so either can be missing.
-step 2 "Copying journal"
-pull default.store-wal || true
-step 3 "Copying index"
-pull default.store-shm || true
-
-step 4 "Building converter"
 (cd "$repo/ios-app/FiidoKit" && swift build -c release --product fiido-convert --quiet)
-step 5 "Converting"
-# Converting first means a copy torn by a write mid-pull fails here and never replaces the last good one.
-"$repo/ios-app/FiidoKit/.build/release/fiido-convert" "$pulled/default.store" "$repo/data/fiido.sqlite"
-
-step 6 "Saving"
-mkdir -p "$repo/data/raw"
-rm -f "$repo/data/raw"/default.store*
-cp "$pulled"/default.store* "$repo/data/raw/"
+"$repo/ios-app/FiidoKit/.build/release/fiido-convert" "$rides" "$repo/data/fiido.sqlite"
+echo "$started" > "$last_pull"
