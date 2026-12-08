@@ -27,13 +27,14 @@ public struct AutoPower: Sendable {
         case armed
         case leaving(since: Date)
         case switchingOff(sentAt: Date, attempts: Int)
-        /// Off because the phone was away: auto-off, the bike dropped out of range for a while, or it read far while off.
+        /// Off because the phone was away: auto-off, the bike dropped out of range for a while, it read far while off,
+        /// or the app has just started.
         case away
     }
 
     public var config: AutoPowerConfig
     public private(set) var rssi: Double?
-    public private(set) var status = Status.waiting
+    public private(set) var status = Status.away
     private var linkLostAt: Date?
     private var recentReadings: [Double] = []
     private var farReadings = 0

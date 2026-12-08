@@ -51,8 +51,9 @@ private struct Parking {
     #expect(parking.actions.isEmpty)
 }
 
-@Test func briefDropoutOrAppRelaunchDoesNotTurnBikeOn() {
+@Test func briefDropoutDoesNotTurnBikeOn() {
     var parking = Parking()
+    parking.sample(1, on: true, rssi: -50)
     parking.sample(5, on: false, rssi: -50)
     parking.outOfRange(for: 10)
     parking.sample(5, on: false, rssi: -50)
@@ -152,6 +153,12 @@ private struct Parking {
     #expect(parking.actions == [.powerOn])
 }
 
+@Test func turnsOnWhenAppStartsNextToASwitchedOffBike() {
+    var parking = Parking()
+    parking.sample(2, on: false, rssi: -60)
+    #expect(parking.actions == [.powerOn])
+}
+
 @Test func turnsOnWhenReturningAfterGivingUpOnSwitchOff() {
     var parking = Parking()
     parking.sample(3, on: true, rssi: -50)
@@ -163,6 +170,7 @@ private struct Parking {
 
 @Test func oneWeakReadingNextToABikeSwitchedOffByHandDoesNotTurnItOn() {
     var parking = Parking()
+    parking.sample(1, on: true, rssi: -60)
     parking.sample(3, on: false, rssi: -60)
     parking.sample(1, on: false, rssi: -75)
     parking.sample(5, on: false, rssi: -60)
