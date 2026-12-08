@@ -116,7 +116,8 @@ private struct FrameRow: Codable {
 }
 
 /// An Overland location. Incognita's map parser accepts only whole-second `timestamp`s and reads
-/// speed in m/s; `fiido_time` keeps the fix's exact time.
+/// speed in m/s; `fiido_time` keeps the fix's exact time. `timestamp` is cut from the millisecond
+/// form so a fix stored a hair under a whole second still names the same Incognita file on a re-send.
 private struct Feature: Codable {
     struct Point: Codable {
         var type = "Point"
@@ -141,7 +142,7 @@ private struct Feature: Codable {
     init(_ fix: GPSFix, rideID: UUID) {
         geometry = Point(coordinates: [fix.longitude, fix.latitude])
         properties = Properties(
-            timestamp: fix.time.formatted(.iso8601),
+            timestamp: fix.time.exportTimestamp.prefix(19) + "Z",
             fiidoTime: fix.time,
             altitude: fix.altitude,
             speed: fix.speedKmh / 3.6,

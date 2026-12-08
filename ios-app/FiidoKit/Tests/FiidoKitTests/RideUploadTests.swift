@@ -54,6 +54,18 @@ private func sameMillisecond(_ a: Date, _ b: Date) -> Bool { abs(a.timeIntervalS
     #expect(geometry["coordinates"] as? [Double] == [13.405, 52.52], "GeoJSON is lon, lat")
 }
 
+@Test func wholeSecondTimestampAgreesWithTheMillisecondTime() throws {
+    let justUnder = Date(timeIntervalSince1970: 1_765_179_675 - 1e-7)
+    let single = RideUpload(summary: upload.summary, frames: [], fixes: [
+        GPSFix(time: justUnder, latitude: 52.52, longitude: 13.405, altitude: 0, speedKmh: 0, course: 0, horizontalAccuracy: 5),
+    ])
+    let locations = try #require(try json(single.encoded(appVersion: "0.6.0"))["locations"] as? [[String: Any]])
+    let properties = try #require(locations.first?["properties"] as? [String: Any])
+
+    #expect(properties["fiido_time"] as? String == "2025-12-08T07:41:15.000Z")
+    #expect(properties["timestamp"] as? String == "2025-12-08T07:41:15Z")
+}
+
 @Test func rideAndFramesTravelUnderFiidoRide() throws {
     let ride = try #require(try json(upload.encoded(appVersion: "0.4.1"))["fiido_ride"] as? [String: Any])
 
