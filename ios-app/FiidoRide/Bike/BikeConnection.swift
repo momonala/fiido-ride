@@ -164,6 +164,27 @@ final class BikeConnection: NSObject {
         if let peripheral { central.cancelPeripheralConnection(peripheral) }
     }
 
+    var isRecording: Bool { recorder.currentRide != nil }
+
+    /// Drops the saved bike and connects to the first Fiido found next.
+    func forget() {
+        UserDefaults.standard.removeObject(forKey: Self.bikeKey)
+        UserDefaults.standard.removeObject(forKey: Self.batteryKey)
+        central.stopScan()
+        let forgotten = peripheral
+        peripheral = nil
+        endSession()
+        bikeName = nil
+        lastBatteryPercent = nil
+        speedLimit = nil
+        firmware = [:]
+        autoEco = AutoEco(config: settings.autoEcoConfig)
+        autoPower = AutoPower()
+        if let forgotten { central.cancelPeripheralConnection(forgotten) }
+        link = .searching
+        connectKnownOrScan()
+    }
+
     private func connectKnownOrScan() {
         guard central.state == .poweredOn, link != .released else { return }
         if peripheral == nil,
@@ -380,13 +401,17 @@ extension BikeConnection: CBCentralManagerDelegate {
 
     nonisolated func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral,
                                     error: (any Error)?) {
-        MainActor.assumeIsolated { linkDropped() }
+        MainActor.assumeIsolated {
+            guard peripheral == self.peripheral else { return }
+            linkDropped()
+        }
     }
 
     nonisolated func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral,
                                     error: (any Error)?) {
         let droppedOutOfRange = error != nil
         MainActor.assumeIsolated {
+            guard peripheral == self.peripheral else { return }
             if droppedOutOfRange { autoPower.linkLost(at: Date()) }
             linkDropped()
         }

@@ -13,6 +13,7 @@ struct SettingsView: View {
     @Environment(\.modelContext) private var context
     @Query private var rides: [Ride]
     @State private var confirmingDelete = false
+    @State private var confirmingForget = false
     @State private var failure: String?
 
     var body: some View {
@@ -21,20 +22,20 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section("Connection") {
-                    LabeledContent("Status") {
-                        HStack(spacing: 10) {
-                            Text(bike.link.label)
-                            if bike.link == .released {
-                                Button("Connect") { bike.connect() }
-                            } else {
-                                Button("Disconnect") { bike.release() }
-                                    .tint(.red)
-                            }
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                    }
+                    LabeledContent("Status", value: bike.link.label)
                     if let name = bike.bikeName { LabeledContent("Bike", value: name) }
+                    if bike.link == .released {
+                        Button("Connect") { bike.connect() }
+                    } else {
+                        Button("Disconnect", role: .destructive) { bike.release() }
+                    }
+                    if let name = bike.bikeName {
+                        Button("Forget bike", role: .destructive) { confirmingForget = true }
+                            .disabled(bike.isRecording)
+                            .confirmationDialog("Forget \(name)?", isPresented: $confirmingForget, titleVisibility: .visible) {
+                                Button("Forget bike", role: .destructive) { bike.forget() }
+                            }
+                    }
                 }
 
                 Section("Power") {

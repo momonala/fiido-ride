@@ -113,6 +113,10 @@ A ride starts when the bike is switched on and ends a couple of minutes after it
 
 Settings has an odometer card that's specific to this bike. It was bought used, and its display, which holds the odometer, was later replaced, so the display's own reading undercounts. The card adds the old display's last reading to the current one for the bike's real total, and subtracts the total at purchase for the distance ridden since. On another bike, leave both values unset (see Configuration) and the card simply shows the display's reading.
 
+### Another bike
+
+The app sticks to the first bike it connects to. Settings → Connection → "Forget bike" drops it and pairs with the next Fiido in range; rides are kept. Keep other C21s out of range while pairing (they advertise even when off), and turn auto power off on someone else's bike.
+
 ### Sync to the Mac
 
 Settings → Data → "Sync to Mac" copies every ride to `data/fiido.sqlite` on this Mac and shows a progress bar. Phone and Mac need to be on the same Wi-Fi. "Export CSV" in the same section shares the data as CSV files instead.
