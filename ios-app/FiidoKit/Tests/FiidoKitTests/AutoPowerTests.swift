@@ -62,8 +62,8 @@ private struct Parking {
 @Test func turnsOffWhenWalkingAwayFromParkedBike() {
     var parking = Parking()
     parking.sample(3, on: true, rssi: -50)
-    parking.sample(2, on: true, rssi: -90)
-    #expect(parking.actions.isEmpty, "the first weak sample starts the 2 s window")
+    parking.sample(1, on: true, rssi: -90)
+    #expect(parking.actions.isEmpty, "the first weak sample starts the 1 s window")
     parking.sample(1, on: true, rssi: -90)
     #expect(parking.actions == [.powerOff])
 }
@@ -71,7 +71,7 @@ private struct Parking {
 @Test func ridingArmsItEvenIfThePhoneNeverReadNear() {
     var parking = Parking()
     parking.sample(10, on: true, rssi: -60, speed: 15)
-    parking.sample(5, on: true, rssi: -90)
+    parking.sample(3, on: true, rssi: -90)
     #expect(parking.actions == [.powerOff])
 }
 

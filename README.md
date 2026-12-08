@@ -77,18 +77,18 @@ stateDiagram-v2
     direction LR
     [*] --> Normal: bike on, slow
     [*] --> Eco: bike on, fast
-    Normal --> Eco: above 20 km/h for 2 s
-    Eco --> Normal: at or below 18 km/h for 2 s
+    Normal --> Eco: held above the Eco speed
+    Eco --> Normal: held below the Normal speed
     Eco --> Boost: double-tap the screen
     Normal --> Boost: double-tap the screen
-    Boost --> Normal: after 10 s
+    Boost --> Normal: after a few seconds
     Normal --> Manual: level changed on the bike
     Eco --> Manual
     Boost --> Manual
     Manual --> Normal: pick Auto on the wheel
 ```
 
-- **Boost**, for overtaking: double-tap anywhere above the assist wheel and you get Normal for 10 s at any speed.
+- **Boost**, for overtaking: double-tap anywhere above the assist wheel and you get Normal for a few seconds at any speed.
 - Change level on the bike's own display and Auto steps aside until you pick Auto on the wheel again (or tap the selected level).
 - With Auto on, switching the bike on in Sport or Turbo drops it straight to Normal or Eco.
 - Both speeds are set in Settings → Auto-Eco.
@@ -103,7 +103,7 @@ On by default (Settings → Bike). Switch the bike on after sunset and the light
 
 ### Rides
 
-A ride starts when the bike is switched on and ends 2 minutes after it's switched off. A ride that went nowhere is dropped. The Rides tab groups rides by day or by charge, or lists them one by one. Each opens to:
+A ride starts when the bike is switched on and ends a couple of minutes after it's switched off. A ride that went nowhere is dropped. The Rides tab groups rides by day or by charge, or lists them one by one. Each opens to:
 
 - a summary: distance, time, speed, climb and descent, battery used per km with the range that implies, and time in each assist level
 - the route on a map
@@ -121,7 +121,7 @@ Settings → Data → "Sync to Mac" copies every ride to `data/fiido.sqlite` on 
 
 ### Bluetooth protocol
 
-The bike's BMS speaks the protocol reverse-engineered in [dzikus/esphome-fiido-bms](https://github.com/dzikus/esphome-fiido-bms) (`PROTOCOL.md`), and the C21 matches it. The app writes poll frames (`46 64 55 <len> <register> <xor>`) to characteristic `…FFE2` and reads replies from `…FFE1`. While riding it polls status and pedal energy 2 times a second (configurable), and motor, battery, controller, display version and speed limit on every other poll. With the bike off it polls every 5 s, or every second while auto power waits for you to come back.
+The bike's BMS speaks the protocol reverse-engineered in [dzikus/esphome-fiido-bms](https://github.com/dzikus/esphome-fiido-bms) (`PROTOCOL.md`), and the C21 matches it. The app writes poll frames (`46 64 55 <len> <register> <xor>`) to characteristic `…FFE2` and reads replies from `…FFE1`. While riding it polls status and pedal energy several times a second (configurable), and motor, battery, controller, display version and speed limit less often. With the bike off it polls slowly, and faster while auto power waits for you to come back.
 
 A reply counts as the answer to a known poll only if its length matches that poll, because discovery blocks reuse register numbers (block `0x60` is also the display's version register).
 
@@ -166,7 +166,7 @@ Power on works because the C21 keeps answering Bluetooth while off. The app only
 
 ### Recording
 
-- A ride opens when the controller switches on and closes after 2 minutes with the controller off or the bike silent.
+- A ride opens when the controller switches on and closes after a grace period with the controller off or the bike silent.
 - Every frame is stored raw in SwiftData along with every GPS fix. Decoding happens on read, so a protocol fix applies to old rides too.
 - A ride whose odometer never moved is deleted on close, frames and GPS included.
 - Discovery mode (on by default, Settings → Recording) also reads one 16-byte block of the register map per poll cycle (`46 64 55 10 <block> <xor>`, blocks `0x00`–`0xF0`), so rides record undocumented registers.
@@ -174,30 +174,30 @@ Power on works because the C21 keeps answering Bluetooth while off. The app only
 
 ### Auto-Eco rule
 
-- The 2 s wait and the 2 km/h gap between the two speeds stop it flapping around one speed.
+- A hold time and a gap between the two speeds stop it flapping around one speed.
 - Every level it sets is written to the bike and confirmed from the next status reading. A write the bike ignores is sent once more, then Auto gives up.
 - With the bike already in Eco or Normal at switch-on, Auto keeps that level until the speed rule says otherwise. From Off, Sport or Turbo it writes the right level at once.
 - Boost is a state of the same rule: it writes Normal and holds it for `boostDuration`, ignoring speed. If a speed-rule write is still unconfirmed, the boost takes it over, so Auto survives whichever write lands first. It needs Auto, a live link and the bike on.
-- The rule is `AutoEco` in FiidoKit; timings live in `AutoEcoConfig`.
+- The rule is `AutoEco` in FiidoKit; speeds and timings live in [`AutoEcoConfig`](ios-app/FiidoKit/Sources/FiidoKit/AutoEco.swift).
 
 ### Auto power rule
 
-The app reads the link's signal strength (RSSI) every poll; the Ride screen shows it next to the Bluetooth icon. "On/off at" (default −60 dBm) separates near from away. Near home, switching on uses "On at home at" (default −50 dBm) instead; it can't be set weaker than "On/off at". Switching on needs two readings in a row at or above the threshold, so one stray strong reading can't trigger it. Settings → Power shows the rule's state.
+The app reads the link's signal strength (RSSI) every poll; the Ride screen shows it next to the Bluetooth icon. "On/off at" separates near from away. Near home, switching on uses the stricter "On at home at" instead; it can't be set weaker than "On/off at". Switching on needs a few readings in a row at or above the threshold, so one stray strong reading can't trigger it. Settings → Power shows the rule's state.
 
 | State | Meaning | Next |
 |---|---|---|
 | Waiting | Bike off but not Away, or on and not yet near or moved since switch-on | Armed once the signal reaches the threshold or the bike moves |
 | Armed | Walk-away check active | Leaving when below the threshold at 0 km/h |
-| Leaving | Below the threshold, counting | Switching off after 2 s |
-| Switching off | Off command sent (the bike doesn't acknowledge writes) | Away when the bike reports off; one resend after 3 s, then give up |
-| Away | Off because you left: auto-off, or the link dropped for at least 60 s | Switch on once the signal reaches the threshold (the home one near home) |
+| Leaving | Below the threshold, counting | Switching off once it stays below |
+| Switching off | Off command sent (the bike doesn't acknowledge writes) | Away when the bike reports off; one resend, then give up |
+| Away | Off because you left: auto-off, or the link dropped for a while | Switch on once the signal reaches the threshold (the home one near home) |
 
-- **Home:** "Set home here" saves a GPS fix on the phone. Within 100 m of it, switch-on uses the home threshold; switch-off is unchanged. The check uses iOS's last known position, usually where the last ride ended, so in practice it means "the bike is parked at home".
-- A disconnect the app asked for, an app relaunch, or switching the bike off by hand while staying near it never leads to an auto-on. Walking out of range for a minute after a manual switch-off does count as Away.
+- **Home:** "Set home here" saves a GPS fix on the phone. Close to it, switch-on uses the home threshold; switch-off is unchanged. The check uses iOS's last known position, usually where the last ride ended, so in practice it means "the bike is parked at home".
+- A disconnect the app asked for, an app relaunch, or switching the bike off by hand while staying near it never leads to an auto-on. Walking out of range for a while after a manual switch-off does count as Away.
 - If you come back near the bike, or it moves, before a missed off command is resent, the resend is cancelled and the rule is Armed again.
 - A switch-off posts one notification once the bike reports off (with the signal that triggered it), or one saying it didn't switch off after the resend. Switch-on posts one when the command is sent.
 - Notifications show even with the app open. Permission is requested when auto power or Notifications is turned on.
-- Timings live in `AutoPowerConfig` (FiidoKit).
+- Thresholds and timings live in [`AutoPowerConfig`](ios-app/FiidoKit/Sources/FiidoKit/AutoPower.swift).
 
 ### Sunset calculation
 
@@ -205,12 +205,12 @@ On an off-to-on switch, the app turns the light on if the sun is below −0.833�
 
 ### Ride grouping and charts
 
-- A charge group starts at each ride that began at least 20 points above where the previous ride ended. The level recovers up to about 10 points at rest after a hard or cold ride, so a smaller jump isn't a charge.
+- A charge group starts at each ride that began well above where the previous ride ended. The level recovers several points at rest after a hard or cold ride, so a small jump isn't a charge.
 - Battery "used" for a day or charge is the sum over its rides, so charging between rides doesn't hide it. A ride that ends higher than it started counts as 0.
 - Time per assist level, and the speed curves, count only time moving: Auto-Eco sits in Normal at a standstill.
-- Each speed curve spreads every reading over about ±1 km/h, in minutes per km/h, so its area is the time spent in that level.
-- Climb and descent come from GPS altitude, averaged over 15 fixes and ignoring swings under 3 m.
-- Day and charge charts are averaged down to 300 points.
+- Each speed curve spreads every reading over a small speed band, in minutes per km/h, so its area is the time spent in that level.
+- Climb and descent come from GPS altitude, smoothed over recent fixes and ignoring small swings.
+- Day and charge charts are averaged down to a fixed number of points.
 
 ### Sync internals
 
@@ -220,7 +220,7 @@ The app's "Sync to Mac" button calls `GET http://<SYNC_HOST>:<SYNC_PORT>/sync` w
 
 ### Weather
 
-The HUD asks [Open-Meteo](https://open-meteo.com) (free, no account or key) for the current temperature, a weather code and this hour's chance of rain. It asks every 15 minutes while the Ride screen is open, or every minute until the first answer, using the phone's last known position rounded to 2 decimals (about 1 km) before it leaves the phone. Logic and the code-to-icon mapping are `Weather` in FiidoKit.
+The HUD asks [Open-Meteo](https://open-meteo.com) (free, no account or key) for the current temperature, a weather code and this hour's chance of rain. It refreshes periodically while the Ride screen is open, and retries more often until the first answer, using the phone's last known position rounded to 2 decimals (about 1 km) before it leaves the phone. Logic and the code-to-icon mapping are `Weather` in FiidoKit.
 
 ### Background
 
@@ -229,7 +229,7 @@ The `bluetooth-central` and `location` background modes keep the app alive while
 ## Configuration
 
 - **`.env`** (repo root, gitignored): `SYNC_HOST`, `SYNC_PORT`, `SYNC_TOKEN` and `SYNC_DEVICE`, as in Quick start. `server.py` and `sync.sh` read it, and `ios-app/Config.xcconfig` includes it, so the app build picks up host, port and token. Gotcha: because of that include, use plain `KEY=value` lines only; a `#` comment line breaks the build. Without the file the Sync button is hidden.
-- **In-app settings** are stored in `UserDefaults`; the keys and defaults are in `ios-app/FiidoRide/AppSettings.swift`. Rule defaults come from FiidoKit (`AutoEcoConfig`, `AutoPowerConfig`).
+- **In-app settings** are stored in `UserDefaults`; the keys and defaults are in [`AppSettings.swift`](ios-app/FiidoRide/AppSettings.swift). Rule defaults come from FiidoKit ([`AutoEcoConfig`](ios-app/FiidoKit/Sources/FiidoKit/AutoEco.swift), [`AutoPowerConfig`](ios-app/FiidoKit/Sources/FiidoKit/AutoPower.swift)).
 - **Bike-specific values:** `ios-app/Local.xcconfig`, gitignored so they stay out of this public repo:
   - `BIKE_SERIAL = <number>`. Without it the Serial row is hidden.
   - `PURCHASE_ODOMETER_KM` (bike total when you bought it) and `OLD_DISPLAY_KM` (the old display's reading, if the display was ever replaced), for the odometer card: bike total = old display + current display; "Mine" = bike total − purchase reading. Each counts as 0 when unset.
