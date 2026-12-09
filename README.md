@@ -220,14 +220,14 @@ On an off-to-on switch, the app turns the light on if the sun is below âˆ’0.833Â
 
 ### Upload internals
 
-The app posts each closed ride to Incognita's Overland endpoint, `POST https://<TRACE_HOST>/dump`, with the token as a bearer header. Incognita stores the body as sent, gzipped, under `incognita_raw_data/YYYY/MM/DD/HH/`, and loads `locations` into its GPS history; it ignores `fiido_ride`. The body is built by `RideUpload` in FiidoKit:
+The app posts each closed ride to Incognita's Overland endpoint, `POST https://<TRACE_HOST>/dump`, with the token as a bearer header. Incognita sees the `fiido_ride` field and keeps the body whole, gzipped, at `incognita_raw_data/fiido_rides/<ride id>.json.gz`. It loads the ride summary and GPS fixes into its own `fiido_rides` and `fiido_gps` tables, and keeps them out of its phone GPS history, which already has the ride. The body is built by `RideUpload` in FiidoKit:
 
-- `locations`: every GPS fix as an Overland point, tagged `"motion": ["cycling"]`. `timestamp` is whole seconds because Incognita's map parser accepts nothing else, and `speed` is in m/s; `fiido_time` keeps the exact time.
+- `locations`: every GPS fix as an Overland point, tagged `"motion": ["cycling"]`. `timestamp` is whole seconds and `speed` is in m/s, as in Overland; `fiido_time` keeps the exact time.
 - `fiido_ride`: the ride summary and every raw frame as `[time, register, payload hex]`.
 
-Incognita names the file after the first and last fix and the fix count, so re-sending a ride is skipped there, and the app marks a ride uploaded (`Ride.uploadedAt`) only on a 200.
+Incognita names the file after the ride ID, so re-sending a ride is skipped there, and the app marks a ride uploaded (`Ride.uploadedAt`) only on a 200.
 
-`sync/sync.sh` finds files changed on the Pi since the last pull that contain `fiido_ride`, copies them to `data/rides/` as JSON, and `fiido-convert` (in FiidoKit) rebuilds `data/fiido.sqlite` from that folder. The SQLite file has tables `rides`, `frames` (register as `0x..` text, raw payload blobs), `gps` and `telemetry` (decoded like `telemetry.csv`). Times are ISO 8601 UTC text.
+`sync/sync.sh` copies the ride files changed on the Pi since the last pull to `data/rides/` as JSON, and `fiido-convert` (in FiidoKit) rebuilds `data/fiido.sqlite` from that folder. The SQLite file has tables `rides`, `frames` (register as `0x..` text, raw payload blobs), `gps` and `telemetry` (decoded like `telemetry.csv`). Times are ISO 8601 UTC text.
 
 ### Weather
 

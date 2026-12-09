@@ -1,7 +1,7 @@
 import Foundation
 
 /// One finished ride as uploaded to Incognita's Overland `/dump` endpoint: GPS fixes as Overland
-/// `locations`, everything else under `fiido_ride`, which Incognita stores without reading.
+/// `locations`, everything else under `fiido_ride`. Incognita keeps the body whole, one file per ride ID.
 public struct RideUpload: Sendable {
     public struct Summary: Codable, Sendable {
         public let id: UUID
@@ -115,9 +115,7 @@ private struct FrameRow: Codable {
     }
 }
 
-/// An Overland location. Incognita's map parser accepts only whole-second `timestamp`s and reads
-/// speed in m/s; `fiido_time` keeps the fix's exact time. `timestamp` is cut from the millisecond
-/// form so a fix stored a hair under a whole second still names the same Incognita file on a re-send.
+/// An Overland location: whole-second `timestamp` and speed in m/s. `fiido_time` keeps the fix's exact time.
 private struct Feature: Codable {
     struct Point: Codable {
         var type = "Point"

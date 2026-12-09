@@ -15,16 +15,13 @@ started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 pulled="$(mktemp -d)"
 trap 'rm -rf "$pulled"' EXIT
 
-# Incognita names each file after its first GPS fix, so only the content marks it as a ride.
-# zgrep exits 1 when nothing matches, hence the true; a missing folder still fails the cd.
-ssh "$pi" "cd '$raw' && { find . -name '*.geojson.gz' -newermt '$since' -print0 | xargs -0 -r zgrep -l '\"fiido_ride\"'; true; }" \
-    > "$pulled/list"
+ssh "$pi" "cd '$raw/fiido_rides' && find . -name '*.json.gz' -newermt '$since'" > "$pulled/list"
 echo "$(wc -l < "$pulled/list" | tr -d ' ') ride file(s) since $since"
 
 if [ -s "$pulled/list" ]; then
-    rsync -a --files-from="$pulled/list" "$pi:$raw/" "$pulled/raw/"
+    rsync -a --files-from="$pulled/list" "$pi:$raw/fiido_rides/" "$pulled/raw/"
     while read -r file; do
-        gunzip -c "$pulled/raw/$file" > "$rides/$(basename "$file" .geojson.gz).json"
+        gunzip -c "$pulled/raw/$file" > "$rides/$(basename "$file" .gz)"
     done < "$pulled/list"
 fi
 
