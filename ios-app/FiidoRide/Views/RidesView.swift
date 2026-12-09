@@ -64,14 +64,14 @@ private struct GroupRow: View {
                     Text("Live").font(.caption.bold()).foregroundStyle(.green)
                 } else if UploadEndpoint.configured != nil {
                     Spacer()
-                    if group.rides.contains(where: \.awaitsUpload) {
-                        Image(systemName: "icloud.and.arrow.up")
+                    let waiting = group.rides.contains(where: \.awaitsUpload)
+                    let uploaded = !waiting && group.rides.allSatisfy { $0.uploadedAt != nil }
+                    if waiting || uploaded {
+                        Image(systemName: uploaded ? "checkmark.icloud" : "icloud.and.arrow.up")
                             .imageScale(.small)
-                            .foregroundStyle(.secondary)
-                    } else if group.rides.allSatisfy({ $0.uploadedAt != nil }) {
-                        Image(systemName: "checkmark.icloud")
-                            .imageScale(.small)
-                            .foregroundStyle(.green)
+                            .foregroundStyle(uploaded ? .green : .secondary)
+                            .contentTransition(.symbolEffect(.replace))
+                            .animation(.smooth, value: uploaded)
                     }
                 }
             }
