@@ -78,7 +78,8 @@ private struct HUDView: View {
                 .padding(.top, 24)
                 Spacer()
 
-                SpeedTrace(points: bike.trace.points, window: bike.trace.window, color: bike.displayedLevel?.traceColor ?? .blue)
+                SpeedTrace(points: bike.trace.points, window: bike.trace.window, color: bike.displayedLevel?.traceColor ?? .blue,
+                           scrolling: stats?.controllerOn == true && !reduceMotion)
                     .frame(height: 144)
             }
             .contentShape(.rect)
@@ -152,23 +153,35 @@ private struct StatusColumn: View {
     }
 }
 
+/// While scrolling, the right edge trails real time, so each new point slides in instead of popping in at the edge.
 private struct SpeedTrace: View {
     let points: [TracePoint]
     let window: TimeInterval
     let color: Color
+    let scrolling: Bool
+    @Environment(AppSettings.self) private var settings
 
     var body: some View {
-        let end = points.last?.time ?? .now
-        Chart(points) { point in
-            LineMark(x: .value("Time", point.time), y: .value("Speed", point.speedKmh))
-                .interpolationMethod(.monotone)
-                .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
-                .foregroundStyle(color)
+        TimelineView(.animation(minimumInterval: Self.frameInterval, paused: !scrolling)) { context in
+            let newest = points.last?.time ?? context.date
+            let lag = settings.ridingPollInterval * Self.lagInPolls
+            let end = scrolling ? min(context.date.addingTimeInterval(-lag), newest) : newest
+            let start = end.addingTimeInterval(lag - window)
+            Chart(points) { point in
+                LineMark(x: .value("Time", point.time), y: .value("Speed", point.speedKmh))
+                    .interpolationMethod(.monotone)
+                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .foregroundStyle(color)
+            }
+            .chartXScale(domain: start...end)
+            .chartXAxis(.hidden)
+            .chartYAxis(.hidden)
+            .clipped()
         }
-        .chartXScale(domain: end.addingTimeInterval(-window)...end)
-        .chartXAxis(.hidden)
-        .chartYAxis(.hidden)
     }
+
+    private static let frameInterval = 1.0 / 30
+    private static let lagInPolls = 1.5
 }
 
 private struct BikeBattery: View {
