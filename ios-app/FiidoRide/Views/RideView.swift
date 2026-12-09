@@ -175,9 +175,10 @@ private struct BikeBattery: View {
                 .monospacedDigit()
                 .contentTransition(.numericText(value: Double(percent ?? 0)))
         }
-        .animation(.smooth, value: percent)
         .font(.title3.weight(.semibold))
         .foregroundStyle(live ? percent.map { Color.battery($0) } ?? .secondary : .secondary)
+        .animation(.smooth, value: percent)
+        .animation(.smooth, value: live)
         .padding(.horizontal, 14)
         .padding(.vertical, 6)
         .glassEffect(.regular, in: .capsule)
