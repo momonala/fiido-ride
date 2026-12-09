@@ -133,6 +133,8 @@ private struct RideSummary: View {
             HStack(alignment: .lastTextBaseline, spacing: 6) {
                 Text(number(group.distanceKm))
                     .font(.system(size: 40, weight: .bold, design: .rounded))
+                    .contentTransition(.numericText(value: group.distanceKm))
+                    .animation(.smooth(duration: 0.25), value: group.distanceKm)
                 Text("km")
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(.secondary)
@@ -211,6 +213,8 @@ private struct Stat: View {
             Text(value)
                 .font(.headline)
                 .monospacedDigit()
+                .contentTransition(.numericText())
+                .animation(.smooth(duration: 0.25), value: value)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             Text(title)
