@@ -21,6 +21,7 @@ final class BikeConnection: NSObject {
     private(set) var firmware: [Poll: FirmwareVersion] = [:]
     private var requested: (level: AssistLevel, at: Date)?
     private var requestedLight: (on: Bool, at: Date)?
+    private var requestedPower: (on: Bool, at: Date)?
 
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let recorder: RideRecorder
@@ -106,8 +107,14 @@ final class BikeConnection: NSObject {
         return !stats.controllerOn || stats.speedKmh == 0
     }
 
+    var powerPending: Bool {
+        guard let requestedPower, Date().timeIntervalSince(requestedPower.at) < Self.requestDisplayTime else { return false }
+        return stats?.controllerOn != requestedPower.on
+    }
+
     func setPower(_ on: Bool) {
         guard let stats, canSwitchPower else { return }
+        requestedPower = (on, Date())
         send(stats.powerWriteFrame(on: on))
         refreshSoon()
     }
@@ -224,6 +231,7 @@ final class BikeConnection: NSObject {
         signalDbm = nil
         stats = nil
         motor = nil
+        requestedPower = nil
         trace.clear()
         recorder.closeRideIfBikeStaysSilent()
     }
@@ -306,6 +314,9 @@ final class BikeConnection: NSObject {
         if let requested, time.timeIntervalSince(requested.at) >= Self.requestDisplayTime { self.requested = nil }
         if let requestedLight, time.timeIntervalSince(requestedLight.at) >= Self.requestDisplayTime {
             self.requestedLight = nil
+        }
+        if let requestedPower, time.timeIntervalSince(requestedPower.at) >= Self.requestDisplayTime {
+            self.requestedPower = nil
         }
         guard settings.autoAssist else { return }
         autoEco.config = settings.autoEcoConfig

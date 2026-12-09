@@ -75,6 +75,7 @@ struct PowerButton: View {
             if on { confirmingOff = true } else { bike.setPower(true) }
         } label: {
             Image(systemName: "power")
+                .symbolEffect(.pulse, isActive: bike.powerPending)
                 .overlay {
                     if !on {
                         Image(systemName: "line.diagonal").rotationEffect(.degrees(90)).scaleEffect(1.3)
