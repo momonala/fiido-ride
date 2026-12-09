@@ -26,9 +26,11 @@ private struct HUDView: View {
     @Environment(BikeConnection.self) private var bike
     @State private var topSafeArea: CGFloat = 0
     @State private var boosts = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let columnNudge: CGFloat = 3
     private static let unitGap: CGFloat = 6
     private static let controlRowHeight: CGFloat = 84
+    private static let boostPulseScale = 1.08
 
     var body: some View {
         let stats = bike.stats
@@ -57,6 +59,12 @@ private struct HUDView: View {
                         .monospacedDigit()
                         .contentTransition(.numericText(value: stats?.speedKmh ?? 0))
                         .animation(.smooth(duration: 0.2), value: stats?.speedKmh)
+                        .keyframeAnimator(initialValue: 1.0, trigger: boosts) { view, scale in
+                            view.scaleEffect(reduceMotion ? 1 : scale)
+                        } keyframes: { _ in
+                            CubicKeyframe(Self.boostPulseScale, duration: 0.1)
+                            SpringKeyframe(1, duration: 0.3)
+                        }
                         .overlay(alignment: Alignment(horizontal: .trailing, vertical: .lastTextBaseline)) {
                             Text("km/h")
                                 .font(.title3.weight(.medium))
