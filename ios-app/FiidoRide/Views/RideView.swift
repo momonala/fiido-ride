@@ -92,7 +92,8 @@ private struct HUDView: View {
                 HStack(spacing: 12) {
                     AssistWheel()
                         .frame(maxWidth: .infinity)
-                        .glassEffect(.regular, in: .rect(cornerRadius: 28))
+                        .glassEffect(.regular, in: .rect(cornerRadius: tileCornerRadius))
+                        .overlay { BoostRing() }
                     LightTile()
                         .frame(width: Self.controlRowHeight)
                 }
@@ -334,6 +335,7 @@ private struct BluetoothBadge: View {
 }
 
 private let hudIconGap: CGFloat = 7
+private let tileCornerRadius: CGFloat = 28
 
 private extension View {
     func hudIcon() -> some View {
@@ -395,10 +397,30 @@ private struct LightTile: View {
         }
         .buttonStyle(.plain)
         .glassEffect(on ? .regular.tint(.white.opacity(0.35)).interactive() : .regular.interactive(),
-                     in: .rect(cornerRadius: 28))
+                     in: .rect(cornerRadius: tileCornerRadius))
         .animation(.snappy, value: on)
         .disabled(bike.stats?.controllerOn != true)
         .sensoryFeedback(.impact, trigger: on)
+    }
+}
+
+/// Drains around the assist tile while a boost holds Normal.
+private struct BoostRing: View {
+    @Environment(BikeConnection.self) private var bike
+    private static let lineWidth: CGFloat = 3
+
+    var body: some View {
+        let end = bike.boostEnd
+        TimelineView(.animation(paused: end == nil)) { context in
+            let left = end.map { max(0, $0.timeIntervalSince(context.date)) / bike.boostDuration } ?? 0
+            RoundedRectangle(cornerRadius: tileCornerRadius)
+                .inset(by: Self.lineWidth / 2)
+                .trim(from: 0, to: min(left, 1))
+                .stroke(AssistLevel.normal.color, style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round))
+                .opacity(end == nil ? 0 : 1)
+        }
+        .animation(.smooth(duration: 0.25), value: end == nil)
+        .allowsHitTesting(false)
     }
 }
 

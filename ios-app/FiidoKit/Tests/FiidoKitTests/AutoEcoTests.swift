@@ -75,14 +75,17 @@ private struct Ride {
 @Test func boostHoldsNormalAtSpeedForTenSecondsThenReturnsToEco() {
     var ride = Ride()
     ride.ride([(22, .eco)])
+    let tap = ride.clock
     ride.boost()
     #expect(ride.actions == [.write(.normal)])
+    #expect(ride.rule.boostEnd == tap + 10)
 
     ride.ride(Array(repeating: (24, .normal), count: 10))
     #expect(ride.actions == [.write(.normal)], "held through the boost despite being above the threshold")
 
     ride.ride(Array(repeating: (24, .normal), count: 3))
     #expect(ride.actions == [.write(.normal), .write(.eco)])
+    #expect(ride.rule.boostEnd == nil)
 }
 
 @Test func boostWhileAlreadyInNormalWritesNothing() {
@@ -116,12 +119,12 @@ private struct Ride {
     ecoLanded.boost()
     ecoLanded.ride([(22, .eco), (22, .eco), (22, .normal), (22, .normal)])
     #expect(ecoLanded.actions == [.write(.eco), .write(.normal)], "Eco landing before the boost isn't a rider change")
-    #expect(ecoLanded.rule.isBoosting)
+    #expect(ecoLanded.rule.boostEnd != nil)
 
     var boostLanded = Ride()
     boostLanded.ride([(15, .normal), (22, .normal), (22, .normal), (22, .normal)])
     boostLanded.boost()
     boostLanded.ride([(22, .normal), (22, .normal)])
     #expect(boostLanded.actions == [.write(.eco), .write(.normal)])
-    #expect(boostLanded.rule.isBoosting)
+    #expect(boostLanded.rule.boostEnd != nil)
 }

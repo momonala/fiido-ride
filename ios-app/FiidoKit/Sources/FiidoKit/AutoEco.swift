@@ -78,11 +78,11 @@ public struct AutoEco: Sendable {
         }
     }
 
-    public var isBoosting: Bool {
+    public var boostEnd: Date? {
         switch state {
-        case .boosting: true
-        case .writing(let write): write.boostUntil != nil
-        case .unsynced, .holding: false
+        case .boosting(let until): until
+        case .writing(let write): write.boostUntil
+        case .unsynced, .holding: nil
         }
     }
 

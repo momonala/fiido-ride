@@ -38,7 +38,7 @@ final class BikeConnection: NSObject {
     }
 
     @ObservationIgnored private var session: Session?
-    @ObservationIgnored private var autoEco: AutoEco
+    private var autoEco: AutoEco
     private var autoPower: AutoPower
     @ObservationIgnored private var switchOffSignal = "–"
     @ObservationIgnored private var discoveryIndex = 0
@@ -151,8 +151,11 @@ final class BikeConnection: NSObject {
             requested = (level, Date())
             send(level.writeFrame)
         }
-        return autoEco.isBoosting
+        return autoEco.boostEnd != nil
     }
+
+    var boostEnd: Date? { settings.autoAssist ? autoEco.boostEnd : nil }
+    var boostDuration: TimeInterval { autoEco.config.boostDuration }
 
     func selectAuto() {
         requested = nil
