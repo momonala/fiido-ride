@@ -58,7 +58,9 @@ struct ConnectionIndicator: View {
         Image(systemName: connected ? "antenna.radiowaves.left.and.right" : "antenna.radiowaves.left.and.right.slash")
             .foregroundStyle(connected ? color : .gray)
             .shadow(color: .black.opacity(0.25), radius: 2)
+            .contentTransition(.symbolEffect(.replace))
             .symbolEffect(.pulse, isActive: bike.link == .searching || bike.link == .connecting)
+            .animation(.smooth, value: connected)
             .accessibilityLabel(bike.link.label)
     }
 }

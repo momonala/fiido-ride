@@ -170,10 +170,12 @@ private struct BikeBattery: View {
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: symbol)
+                .contentTransition(.symbolEffect(.replace))
             Text(percent.map { "\($0)%" } ?? "–")
                 .monospacedDigit()
                 .contentTransition(.numericText(value: Double(percent ?? 0)))
         }
+        .animation(.smooth, value: percent)
         .font(.title3.weight(.semibold))
         .foregroundStyle(live ? percent.map { Color.battery($0) } ?? .secondary : .secondary)
         .padding(.horizontal, 14)
@@ -333,11 +335,13 @@ private struct PhoneBatteryBadge: View {
         let charging = state == .charging || state == .full
         HStack(spacing: hudIconGap) {
             Image(systemName: charging ? "bolt.fill" : "iphone")
+                .contentTransition(.symbolEffect(.replace))
                 .hudIcon()
             Text(level >= 0 ? "\(Int((level * 100).rounded()))%" : "–")
         }
         .foregroundStyle(charging ? .neonGreen : .white)
         .hudBadge()
+        .animation(.smooth, value: charging)
         .onAppear {
             UIDevice.current.isBatteryMonitoringEnabled = true
             refresh()
@@ -361,6 +365,7 @@ private struct LightTile: View {
             bike.toggleLight()
         } label: {
             Image(systemName: on ? "headlight.low.beam.fill" : "headlight.low.beam")
+                .contentTransition(.symbolEffect(.replace))
                 .font(.system(size: 36, weight: .semibold))
                 .foregroundStyle(on ? .white : .secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -369,6 +374,7 @@ private struct LightTile: View {
         .buttonStyle(.plain)
         .glassEffect(on ? .regular.tint(.white.opacity(0.35)).interactive() : .regular.interactive(),
                      in: .rect(cornerRadius: 28))
+        .animation(.snappy, value: on)
         .disabled(bike.stats?.controllerOn != true)
         .sensoryFeedback(.impact, trigger: on)
     }
