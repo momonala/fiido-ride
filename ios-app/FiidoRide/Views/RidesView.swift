@@ -340,23 +340,36 @@ private func timeSpan(_ times: [Date]) -> TimeInterval {
 private struct PinchZoom: ViewModifier {
     let xLength: Double
     @State private var zoom = 1.0
-    @GestureState private var pinch = 1.0
+    @GestureState(resetTransaction: Transaction(animation: Self.settle)) private var pinch = 1.0
 
     func body(content: Content) -> some View {
-        let scale = Self.clamped(zoom * pinch)
+        let scale = Self.rubberBanded(zoom * pinch)
         content
             .chartScrollableAxes(scale > 1 ? .horizontal : [])
             .chartXVisibleDomain(length: max(xLength, Self.smallestLength) / scale)
             .simultaneousGesture(
                 MagnifyGesture()
                     .updating($pinch) { value, state, _ in state = value.magnification }
-                    .onEnded { value in zoom = Self.clamped(zoom * value.magnification) }
+                    .onEnded { value in withAnimation(Self.settle) { zoom = Self.clamped(zoom * value.magnification) } }
             )
             .onTapGesture(count: 2) { withAnimation(.snappy) { zoom = 1 } }
     }
 
     private static func clamped(_ scale: Double) -> Double { min(max(scale, 1), maxZoom) }
+
+    private static func rubberBanded(_ scale: Double) -> Double {
+        let limit = clamped(scale)
+        let overshoot = log(scale / limit)
+        guard overshoot != 0 else { return scale }
+        let reach = log(maxOvershootFactor)
+        let resisted = (1 - 1 / (abs(overshoot) * rubberBandStiffness / reach + 1)) * reach
+        return limit * exp(overshoot < 0 ? -resisted : resisted)
+    }
+
+    private static let settle = Animation.spring(duration: 0.35)
     private static let maxZoom = 20.0
+    private static let maxOvershootFactor = 1.5
+    private static let rubberBandStiffness = 0.55
     private static let smallestLength = 1.0
 }
 
