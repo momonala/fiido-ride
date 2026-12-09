@@ -56,6 +56,7 @@ private struct HUDView: View {
                         .font(.system(size: 150, weight: .bold, design: .rounded))
                         .monospacedDigit()
                         .contentTransition(.numericText(value: stats?.speedKmh ?? 0))
+                        .animation(.smooth(duration: 0.2), value: stats?.speedKmh)
                         .overlay(alignment: Alignment(horizontal: .trailing, vertical: .lastTextBaseline)) {
                             Text("km/h")
                                 .font(.title3.weight(.medium))
@@ -98,7 +99,6 @@ private struct HUDView: View {
             LinearGradient(colors: [tint.opacity(0.75), tint.opacity(0.2)], startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
         }
-        .animation(.smooth, value: stats?.speedKmh)
         .animation(.smooth, value: bike.displayedLevel)
     }
 }
