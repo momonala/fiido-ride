@@ -76,8 +76,12 @@ struct PowerButton: View {
         } label: {
             Image(systemName: "power")
                 .overlay {
-                    if !on { Image(systemName: "line.diagonal").rotationEffect(.degrees(90)).scaleEffect(1.3) }
+                    if !on {
+                        Image(systemName: "line.diagonal").rotationEffect(.degrees(90)).scaleEffect(1.3)
+                            .transition(.scale(scale: 0.4).combined(with: .opacity))
+                    }
                 }
+                .animation(.snappy, value: on)
                 .font(.system(size: 19, weight: .semibold))
                 .foregroundStyle(on ? .white : .gray)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
