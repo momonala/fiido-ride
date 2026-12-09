@@ -33,6 +33,7 @@ struct RidesView: View {
                     }
                 }
             }
+            .animation(.smooth(duration: 0.25), value: grouping)
             .safeAreaInset(edge: .top) {
                 Picker("Group", selection: $grouping) {
                     ForEach(RideGroup.Kind.allCases) { Text($0.rawValue).tag($0) }
