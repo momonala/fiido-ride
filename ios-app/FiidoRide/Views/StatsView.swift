@@ -1,5 +1,6 @@
 import Charts
 import FiidoKit
+import MapKit
 import SwiftData
 import SwiftUI
 
@@ -8,12 +9,16 @@ struct StatsView: View {
     @Query(sort: \Ride.start) private var rides: [Ride]
     @SceneStorage("statsSpan") private var span = Period.Span.month
     @State private var anchor = Date.now
+    @State private var routes: [[CLLocationCoordinate2D]] = []
+    @State private var showsMap = false
+    @Environment(\.modelContext) private var context
     private let rebuilt = RebuiltRides.all
 
     var body: some View {
         let period = Period(span: span, containing: anchor)
         let current = rides.filter { period.contains($0.start) }
         let currentRebuilt = rebuilt.filter { period.contains($0.start) }
+        let rebuiltTracks = currentRebuilt.map { $0.track.map { CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) } }
         let currentAll = allRides.filter { period.contains($0.start) }
         List {
             if currentAll.isEmpty {
@@ -28,6 +33,7 @@ struct StatsView: View {
                         BatterySummary(rides: current, charges: charges(in: period))
                     }
                 }
+                PeriodMap(recorded: routes, rebuilt: rebuiltTracks) { showsMap = true }
                 Section {
                     DistanceChart(period: period, rides: current, rebuilt: currentRebuilt)
                         .frame(height: 160)
@@ -72,6 +78,12 @@ struct StatsView: View {
         }
         .simultaneousGesture(swipe(through: period))
         .onChange(of: span) { anchor = .now }
+        .navigationDestination(isPresented: $showsMap) {
+            TrackMap(recorded: routes, rebuilt: rebuiltTracks)
+                .navigationTitle(period.title)
+                .navigationBarTitleDisplayMode(.inline)
+        }
+        .task(id: current.map(\.id)) { routes = PeriodMap.routes(of: current, in: context) }
     }
 
     /// Left for the next period, right for the one before, between the first ride and now.
@@ -421,6 +433,103 @@ private struct TrendLine {
     }
 
     func y(at x: Double) -> Double { meanY + slope * (x - meanX) }
+}
+
+/// The same tracks on a live map, pushed as its own screen.
+private struct TrackMap: View {
+    let recorded: [[CLLocationCoordinate2D]]
+    let rebuilt: [[CLLocationCoordinate2D]]
+
+    var body: some View {
+        Map {
+            ForEach(rebuilt.indices, id: \.self) { index in
+                MapPolyline(coordinates: rebuilt[index]).stroke(.purple.opacity(0.4), lineWidth: 3)
+            }
+            ForEach(recorded.indices, id: \.self) { index in
+                MapPolyline(coordinates: recorded[index]).stroke(.purple, lineWidth: 3)
+            }
+        }
+    }
+}
+
+/// Every ride's GPS track in the period, rebuilt rides in a lighter shade underneath recorded ones.
+private struct PeriodMap: View {
+    let recorded: [[CLLocationCoordinate2D]]
+    let rebuilt: [[CLLocationCoordinate2D]]
+    let open: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var image: UIImage?
+
+    var body: some View {
+        if (recorded + rebuilt).contains(where: { $0.count > 1 }) {
+            Section {
+                Group {
+                    if let image {
+                        Image(uiImage: image).resizable().scaledToFill()
+                    } else {
+                        Color.clear
+                    }
+                }
+                .frame(height: Self.size.height)
+                .clipped()
+                .contentShape(.rect)
+                .onTapGesture(perform: open)
+                .listRowInsets(EdgeInsets())
+            }
+            .task(id: [recorded.map(\.count), rebuilt.map(\.count), [colorScheme == .dark ? 1 : 0]]) {
+                image = await snapshot()
+            }
+        }
+    }
+
+    /// A still map with the tracks drawn on top: a live `Map` inside this list's nested safe-area insets lays out
+    /// in a loop and hangs the app.
+    private func snapshot() async -> UIImage? {
+        let tracks = (rebuilt + recorded).filter { $0.count > 1 }
+        let bounds = tracks.joined().reduce(MKMapRect.null) { rect, coordinate in
+            let point = MKMapPoint(coordinate)
+            return rect.union(MKMapRect(x: point.x, y: point.y, width: 0, height: 0))
+        }
+        guard !bounds.isNull else { return nil }
+        let options = MKMapSnapshotter.Options()
+        let margin = max(bounds.width, bounds.height) * 0.1 + Self.minimumMarginMapPoints
+        options.mapRect = bounds.insetBy(dx: -margin, dy: -margin)
+        options.size = Self.size
+        options.traitCollection = UITraitCollection(userInterfaceStyle: colorScheme == .dark ? .dark : .light)
+        guard let snapshot = try? await MKMapSnapshotter(options: options).start() else { return nil }
+        return UIGraphicsImageRenderer(size: Self.size).image { _ in
+            snapshot.image.draw(at: .zero)
+            for (group, alpha) in [(rebuilt, 0.4), (recorded, 1.0)] {
+                UIColor.systemPurple.withAlphaComponent(alpha).setStroke()
+                for track in group where track.count > 1 {
+                    let path = UIBezierPath()
+                    path.move(to: snapshot.point(for: track[0]))
+                    track.dropFirst().forEach { path.addLine(to: snapshot.point(for: $0)) }
+                    path.lineWidth = 3
+                    path.lineCapStyle = .round
+                    path.lineJoinStyle = .round
+                    path.stroke()
+                }
+            }
+        }
+    }
+
+    private static let size = CGSize(width: 390, height: 280)
+    private static let minimumMarginMapPoints = 2000.0
+
+    static func routes(of rides: [Ride], in context: ModelContext) -> [[CLLocationCoordinate2D]] {
+        rides.map { ride in
+            let id = ride.id
+            let points = (try? context.fetch(FetchDescriptor<LocationPoint>(
+                predicate: #Predicate { $0.rideID == id }, sortBy: [SortDescriptor(\.time)]))) ?? []
+            let step = max(1, points.count / Self.maxPointsPerRide)
+            return stride(from: 0, to: points.count, by: step).map {
+                CLLocationCoordinate2D(latitude: points[$0].latitude, longitude: points[$0].longitude)
+            }
+        }
+    }
+
+    private static let maxPointsPerRide = 200
 }
 
 /// The running total through the period, from where it stood when the period began. Its own view so the live

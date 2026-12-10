@@ -138,7 +138,7 @@ def main() -> None:
         table["gps_km"].to_numpy(), table["before_swap"].to_numpy(), settings, first_app_ride["start_odometer_km"]
     )
     table = table.assign(start_odometer_km=start_km, end_odometer_km=end_km, km=end_km - start_km)
-    write_app_file(table)
+    write_app_file(table, found)
 
     rejected = [t for t in rides.trips(pre) if t.rejection() and t.km >= rides.MIN_KM]
     map_trips = [
@@ -176,8 +176,8 @@ def main() -> None:
     print(APP_BUNDLE_FILE)
 
 
-def write_app_file(table: pd.DataFrame) -> None:
-    """What the app's Stats count: when, the bike-total odometer, climb and top speed. No GPS tracks."""
+def write_app_file(table: pd.DataFrame, found: list[rides.Trip]) -> None:
+    """What the app's Stats count and map: when, the bike-total odometer, climb, top speed and a thinned track."""
     APP_BUNDLE_FILE.write_text(
         json.dumps(
             [
@@ -188,8 +188,9 @@ def write_app_file(table: pd.DataFrame) -> None:
                     "endOdometerKm": round(row.end_odometer_km, 2),
                     "climbMeters": None if pd.isna(row.climb_m) else round(row.climb_m),
                     "maxSpeedKmh": round(row.max_kmh, 1),
+                    "track": track(trip),
                 }
-                for row in table.itertuples()
+                for row, trip in zip(table.itertuples(), found, strict=True)
             ],
             indent=1,
         )

@@ -11,6 +11,8 @@ public struct RebuiltRide: Codable, Equatable, Sendable {
     public let climbMeters: Double?
     /// From GPS speed smoothed over 5 points, so less exact than a recorded ride's.
     public let maxSpeedKmh: Double
+    /// Thinned GPS fixes as `[latitude, longitude]`, in time order.
+    public let track: [[Double]]
 
     public var distanceKm: Double { endOdometerKm - startOdometerKm }
     public var duration: TimeInterval { end.timeIntervalSince(start) }

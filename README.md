@@ -111,7 +111,7 @@ A ride starts when the bike is switched on and ends a couple of minutes after it
 - the route on a map
 - charts of speed (time spent at each speed per assist level, or speed over time), battery (against distance or time) and altitude. Swipe between chart pages, pinch to zoom along the x axis, double-tap to reset.
 
-The Stats segment totals a month, a year or all time; the arrows step back through earlier months or years. It shows distance against the same stretch of the previous period, rides, days and time ridden, speed, climb, charges, range on a full charge, cycles used and the split of time between Eco and Normal. Below that come charts of distance per day or month, km per charge with a trend line (one dot for each charge that used at least 20% of the battery), the running battery-cycle total from the odometer card and, last, km per charge against the air temperature it was ridden in, with how many km each degree is worth. A charge's temperature is the average over its rides, weighted by distance.
+The Stats segment totals a month, a year or all time; the arrows step back through earlier months or years. It shows distance against the same stretch of the previous period, rides, days and time ridden, speed, climb, charges, range on a full charge, cycles used and the split of time between Eco and Normal. Below that come a chart of distance per day or month, a map of the period's rides (rebuilt ones lighter; tap it to pan and zoom), then charts of km per charge with a trend line (one dot for each charge that used at least 20% of the battery), the running battery-cycle total from the odometer card and, last, km per charge against the air temperature it was ridden in, with how many km each degree is worth. A charge's temperature is the average over its rides, weighted by distance.
 
 Stats also counts rides from before the app, rebuilt from the phone's GPS (see [Rebuilt rides](#rebuilt-rides)). They add to distance, rides, days, time, climb and speed (their top speed comes from GPS, so it's less exact), and show as lighter bars in the distance chart. They have no battery or assist data, so the separate battery card (charges, full charge, cycles and the Eco/Normal split) and the battery charts use recorded rides only. They don't appear in the Rides, Days or Charges lists.
 
@@ -265,7 +265,7 @@ To rebuild, from `imputation/`:
    ```
 
 2. Create `data/imputation/settings.json` with `purchase_date` and `display_swap_date`. The odometer readings come from `ios-app/Local.xcconfig` (see [Configuration](#configuration)), so they match the odometer card.
-3. Run `uv run python report.py`. It writes `data/imputation/report.html` (a map of every kept and rejected trip, plus the checks against the odometer) and `ios-app/FiidoRide/RebuiltRides.json`.
+3. Run `uv run python report.py`. It writes `data/imputation/report.html` (a map of every kept and rejected trip, plus the checks against the odometer) and `ios-app/FiidoRide/RebuiltRides.json`, which carries each ride's thinned track for the Stats map.
 4. Copy `RebuiltRides.json` to the machine that builds the app, and build. Both that file and `data/` are gitignored, because this repo is public: a build without the file just has no rebuilt rides.
 
 Tests: `uv run pytest`.
