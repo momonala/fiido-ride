@@ -243,6 +243,31 @@ Each closed ride also gets the air temperature at its start, from Open-Meteo's h
 
 The `bluetooth-central` and `location` background modes keep the app alive while a ride is open. GPS runs then, and that's what keeps polling and Auto-Eco going with the phone locked. If iOS ends the app in the background, Bluetooth state restoration relaunches it when the bike connects, unless the app was swiped away.
 
+## Rebuilt rides
+
+`imputation/` finds rides from before the app in Trace's GPS points and fits their distances to the odometer. It goes by speed, place and stops, not the phone's motion label, which calls most e-bike riding `automotive`. The thresholds are the constants at the top of [`imputation/rides.py`](imputation/rides.py); the steps:
+
+- **Cut into trips:** a long enough stop ends a trip; `walking` and `running` points count as stops.
+- **Keep the bike-like ones:** inside Berlin, never faster than the bike goes, a cycling moving speed, enough time at a steady riding pace, and not too short.
+- **Follow the bike:** keep the set of trips with the most km where each starts close to where the last one ended. A trip too slow or unsteady to count by itself, but fast enough at times to be cycling, still counts if it fills a gap in that chain exactly.
+- **Fit to the odometer:** scale each display's rides to what that display moved, giving each ride the bike-total odometer at its start and end, then add climb with the app's own `Elevation` method on GPS altitude.
+
+`score.py` runs the same detection over the weeks the app recorded and compares it with the app's rides; the report includes that comparison.
+
+To rebuild, from `imputation/`:
+
+1. Export the GPS points from the Pi to `data/imputation/trace.csv.gz`:
+
+   ```bash
+   ssh pi-cloud 'cd /home/mnalavadi/incognita && sqlite3 -csv -header data/geo_data.db "SELECT timestamp, lat, lon, speed, altitude, horizontal_accuracy, motion FROM overland WHERE timestamp >= \"<purchase date>\" ORDER BY timestamp" | gzip' > ../data/imputation/trace.csv.gz
+   ```
+
+2. Create `data/imputation/settings.json` with `purchase_date` and `display_swap_date`. The odometer readings come from `ios-app/Local.xcconfig` (see [Configuration](#configuration)), so they match the odometer card.
+3. Run `uv run python report.py`. It writes `data/imputation/report.html` (a map of every kept and rejected trip, plus the checks against the odometer) and `ios-app/FiidoRide/RebuiltRides.json`.
+4. Copy `RebuiltRides.json` to the machine that builds the app, and build. Both that file and `data/` are gitignored, because this repo is public: a build without the file just has no rebuilt rides.
+
+Tests: `uv run pytest`.
+
 ## Configuration
 
 - **`.env`** (repo root, gitignored): `TRACE_HOST` and `TRACE_API_TOKEN`, as in Quick start. `ios-app/Config.xcconfig` includes it, so the app build picks them up; without them the app doesn't upload. Gotchas: because of that include, use plain `KEY=value` lines only, since a `#` comment line breaks the build, and give a host, not a URL, since `//` starts an xcconfig comment.
@@ -270,6 +295,7 @@ The `bluetooth-central` and `location` background modes keep the app alive while
 │       ├── Bike/                CoreBluetooth connection and poll loop, location tracker
 │       ├── Storage/             SwiftData models, day/charge grouping, ride recorder, CSV export, upload
 │       └── Views/               RideView, RidesView, SettingsView (one per tab) and Shared
+├── imputation/                  rebuild pre-app rides from Trace GPS (Python, uv)
 ├── sync/sync.sh                 pull uploaded rides from the Pi and convert them
 └── data/                        gitignored: pulled rides and the database; holds GPS tracks, never committed
 ```

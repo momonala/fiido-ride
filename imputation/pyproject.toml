@@ -1,0 +1,15 @@
+[project]
+name = "fiido-imputation"
+version = "0.1.0"
+description = "Rebuild Fiido rides from before the app from Trace GPS points"
+requires-python = ">=3.12"
+dependencies = ["numpy", "pandas", "requests"]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
