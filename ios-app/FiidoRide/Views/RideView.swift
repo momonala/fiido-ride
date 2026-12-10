@@ -29,7 +29,7 @@ private struct HUDView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let columnNudge: CGFloat = 3
     private static let unitGap: CGFloat = 6
-    private static let controlRowHeight: CGFloat = 84
+    private static let controlRowHeight: CGFloat = 90
     private static let boostPulseScale = 1.08
 
     var body: some View {
@@ -72,8 +72,6 @@ private struct HUDView: View {
                                 .fixedSize()
                                 .alignmentGuide(.trailing) { $0[.leading] - Self.unitGap }
                         }
-                    BikeBattery(percent: battery, live: liveBattery != nil)
-                        .padding(.top, 14)
                 }
                 .padding(.top, 24)
                 Spacer()
@@ -94,7 +92,7 @@ private struct HUDView: View {
                         .frame(maxWidth: .infinity)
                         .glassEffect(.regular, in: .rect(cornerRadius: tileCornerRadius))
                         .overlay { BoostRing() }
-                    LightTile()
+                    BikeBattery(percent: battery, live: liveBattery != nil)
                         .frame(width: Self.controlRowHeight)
                 }
                 .frame(height: Self.controlRowHeight)
@@ -189,30 +187,24 @@ private struct BikeBattery: View {
     let live: Bool
 
     var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: symbol)
-                .contentTransition(.symbolEffect(.replace))
-            Text(percent.map { "\($0)%" } ?? "–")
-                .monospacedDigit()
-                .contentTransition(.numericText(value: Double(percent ?? 0)))
-        }
-        .font(.title3.weight(.semibold))
+        Text(percent.map(String.init) ?? "–")
+            .monospacedDigit()
+            .contentTransition(.numericText(value: Double(percent ?? 0)))
+            .font(.system(size: (percent ?? 0) >= 100 ? 32 : 44, weight: .semibold, design: .rounded))
+            .lineLimit(1)
+            .overlay(alignment: .topTrailing) {
+                if percent != nil {
+                    Text("%")
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .fixedSize()
+                        .offset(x: 8, y: 8)
+                }
+            }
         .foregroundStyle(live ? percent.map { Color.battery($0) } ?? .secondary : .secondary)
         .animation(.smooth, value: percent)
         .animation(.smooth, value: live)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 6)
-        .glassEffect(.regular, in: .capsule)
-    }
-
-    private var symbol: String {
-        switch percent ?? 0 {
-        case 88...: "battery.100percent"
-        case 63...: "battery.75percent"
-        case 38...: "battery.50percent"
-        case 13...: "battery.25percent"
-        default: "battery.0percent"
-        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .glassEffect(.regular, in: .rect(cornerRadius: tileCornerRadius))
     }
 }
 
@@ -376,30 +368,6 @@ private struct PhoneBatteryBadge: View {
     private func refresh() {
         level = UIDevice.current.batteryLevel
         state = UIDevice.current.batteryState
-    }
-}
-
-private struct LightTile: View {
-    @Environment(BikeConnection.self) private var bike
-
-    var body: some View {
-        let on = bike.displayedLight == true
-        Button {
-            bike.toggleLight()
-        } label: {
-            Image(systemName: on ? "headlight.low.beam.fill" : "headlight.low.beam")
-                .contentTransition(.symbolEffect(.replace))
-                .font(.system(size: 36, weight: .semibold))
-                .foregroundStyle(on ? .white : .secondary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(on ? .regular.tint(.white.opacity(0.35)).interactive() : .regular.interactive(),
-                     in: .rect(cornerRadius: tileCornerRadius))
-        .animation(.snappy, value: on)
-        .disabled(bike.stats?.controllerOn != true)
-        .sensoryFeedback(.impact, trigger: on)
     }
 }
 

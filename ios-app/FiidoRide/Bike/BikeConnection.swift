@@ -20,7 +20,6 @@ final class BikeConnection: NSObject {
     private(set) var signalDbm: Double?
     private(set) var firmware: [Poll: FirmwareVersion] = [:]
     private var requested: (level: AssistLevel, at: Date)?
-    private var requestedLight: (on: Bool, at: Date)?
     private var requestedPower: (on: Bool, at: Date)?
 
     @ObservationIgnored private let settings: AppSettings
@@ -81,19 +80,6 @@ final class BikeConnection: NSObject {
         settings.autoAssist = false
         requested = (level, Date())
         send(level.writeFrame)
-    }
-
-    var displayedLight: Bool? {
-        if let requestedLight, Date().timeIntervalSince(requestedLight.at) < Self.requestDisplayTime {
-            return requestedLight.on
-        }
-        return stats?.lightOn
-    }
-
-    func toggleLight() {
-        guard let stats, stats.controllerOn, let current = displayedLight else { return }
-        requestedLight = (!current, Date())
-        send(stats.lightWriteFrame(on: !current))
     }
 
     var canSwitchPower: Bool {
@@ -301,9 +287,6 @@ final class BikeConnection: NSObject {
         runAutoPower(stats, at: time)
         trace.append(speedKmh: stats.speedKmh, at: time)
         if let requested, time.timeIntervalSince(requested.at) >= Self.requestDisplayTime { self.requested = nil }
-        if let requestedLight, time.timeIntervalSince(requestedLight.at) >= Self.requestDisplayTime {
-            self.requestedLight = nil
-        }
         if let requestedPower, time.timeIntervalSince(requestedPower.at) >= Self.requestDisplayTime {
             self.requestedPower = nil
         }
@@ -347,7 +330,6 @@ final class BikeConnection: NSObject {
     private func lightUpIfDark(_ stats: Stats, at time: Date) {
         guard settings.lightsAfterDark, !stats.lightOn, let place = location.lastKnown?.coordinate,
               Sun.isDown(at: time, latitude: place.latitude, longitude: place.longitude) else { return }
-        requestedLight = (true, time)
         send(stats.lightWriteFrame(on: true))
     }
 

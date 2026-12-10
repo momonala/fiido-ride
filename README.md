@@ -66,7 +66,7 @@ flowchart LR
 
 ### Live screen
 
-A handlebar display. The big number is speed in km/h, with the clock above it, the bike's battery % below it (grey when it's the last reading, with the bike off or out of reach) and a short speed trace under that, drawn in the assist mode's colour. Top right, from the top: the Bluetooth link and its signal strength, the phone's battery, the weather (an icon for sun, cloud, rain and so on, the temperature and this hour's chance of rain, as in "6° · 40%"), this ride's distance with today's total ("5 · 15 km"), and the range ("45/71 km": km left until empty, out of the total this charge should give you, km ridden since the charge plus km left). The range row lines up with the bottom of the clock. At the bottom are the assist wheel (Auto, Off, Eco, Normal, Sport, Turbo, Turbo+) and the light. Power is in the top-left corner.
+A handlebar display. The big number is speed in km/h, with the clock above it and a short speed trace below it, drawn in the assist mode's colour. Top right, from the top: the Bluetooth link and its signal strength, the phone's battery, the weather (an icon for sun, cloud, rain and so on, the temperature and this hour's chance of rain, as in "6° · 40%"), this ride's distance with today's total ("5 · 15 km"), and the range ("45/71 km": km left until empty, out of the total this charge should give you, km ridden since the charge plus km left). The range row lines up with the bottom of the clock. At the bottom are the assist wheel (Auto, Off, Eco, Normal, Sport, Turbo, Turbo+) and the bike's battery % (grey when it's the last reading, with the bike off or out of reach). The light is left to the bike's own button and [Light after dark](#light-after-dark). Power is in the top-left corner.
 
 The battery % is finer than the bars on the bike's own display. It dips under load and recovers at rest, so treat range as an estimate.
 
@@ -155,7 +155,7 @@ The bike exposes one flat 256-byte register map: a poll may start at any address
 | `0x9F–0xA0` | Rated power, 350 W |
 | `0xD4–0xE3` | ASCII text, includes `Fiido_C21` |
 
-The app's battery % is `0x9D–0x9E`, in the motor poll. It reads 99 on a full battery and sags under load. `0x24` is exported as `battery_bars` and not shown.
+The app's battery % is `0x9D–0x9E`, in the motor poll. It reads 100 on a full battery and sags under load. `0x24` is exported as `battery_bars` and not shown.
 
 Range left is the current battery % divided by the battery used per km since the last charge (the same charge detection as the Rides tab); the charge's total adds the km ridden since that charge. The rate needs 1 km and 1 % of riding on the charge; until then, including right after charging, the previous charge's rate stands in. The C21's capability bits (STATS `0x2D–0x34`) claim a torque sensor but no energy meter, battery current sensor or battery data link. Torque, cadence, controller temperature and controller current read 0 while riding, and battery current, voltage and Wh look like placeholders, so the app shows none of them. They're still recorded and exported.
 
