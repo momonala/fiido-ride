@@ -66,7 +66,7 @@ flowchart LR
 
 ### Live screen
 
-A handlebar display. The big number is speed in km/h, with the clock above it and a short speed trace below it, drawn in the assist mode's colour. Top right, from the top: the Bluetooth link and its signal strength, the phone's battery, the weather (an icon for sun, cloud, rain and so on, the temperature and this hour's chance of rain, as in "6° · 40%"), this ride's distance with today's total ("5 · 15 km"), and the range ("45/71 km": km left until empty, out of the total this charge should give you, km ridden since the charge plus km left). The range row lines up with the bottom of the clock. At the bottom are the assist wheel (Auto, Off, Eco, Normal, Sport, Turbo, Turbo+) and the bike's battery % (grey when it's the last reading, with the bike off or out of reach). The light is left to the bike's own button and [Light after dark](#light-after-dark). Power is in the top-left corner.
+A handlebar display. The big number is speed in km/h, with the clock above it and a short speed trace below it, drawn in the assist mode's colour. Top right, from the top: the Bluetooth link and its signal strength, the phone's battery, the weather (an icon for sun, cloud, rain and so on, the temperature and this hour's chance of rain, as in "6° · 40%"), this ride's distance with today's total ("5 · 15 km"), and the range ("45/71 km": km left until empty, out of the total this charge should give you, km ridden since the charge plus km left). The range row lines up with the bottom of the clock. At the bottom are the assist selector, Auto, Eco and Normal (long-press for Off, Sport, Turbo and Turbo+), and the bike's battery % (grey when it's the last reading, with the bike off or out of reach). The light is left to the bike's own button and [Light after dark](#light-after-dark). Power is in the top-left corner.
 
 The battery % is finer than the bars on the bike's own display. It dips under load and recovers at rest, so treat range as an estimate.
 
@@ -87,11 +87,11 @@ stateDiagram-v2
     Normal --> Manual: level changed on the bike
     Eco --> Manual
     Boost --> Manual
-    Manual --> Normal: pick Auto on the wheel
+    Manual --> Normal: tap Auto
 ```
 
-- **Boost**, for overtaking: double-tap anywhere above the assist wheel and you get Normal for a few seconds at any speed.
-- Change level on the bike's own display and Auto steps aside until you pick Auto on the wheel again (or tap the selected level).
+- **Boost**, for overtaking: double-tap anywhere above the assist buttons and you get Normal for a few seconds at any speed.
+- Change level on the bike's own display and Auto steps aside until you tap Auto again.
 - With Auto on, switching the bike on in Sport or Turbo drops it straight to Normal or Eco.
 - Both speeds are set in Settings → Auto-Eco.
 

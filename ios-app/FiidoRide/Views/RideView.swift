@@ -88,10 +88,8 @@ private struct HUDView: View {
 
             GlassEffectContainer(spacing: 12) {
                 HStack(spacing: 12) {
-                    AssistWheel()
-                        .frame(maxWidth: .infinity)
-                        .glassEffect(.regular, in: .rect(cornerRadius: tileCornerRadius))
-                        .overlay { BoostRing() }
+                    AssistSegments()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                     BikeBattery(percent: battery, live: liveBattery != nil)
                         .frame(width: Self.controlRowHeight)
                 }
@@ -372,7 +370,7 @@ private struct PhoneBatteryBadge: View {
     }
 }
 
-/// Drains around the assist tile while a boost holds Normal.
+/// Drains around the assist selector while a boost holds Normal.
 private struct BoostRing: View {
     @Environment(BikeConnection.self) private var bike
     private static let lineWidth: CGFloat = 3
@@ -381,7 +379,7 @@ private struct BoostRing: View {
         let end = bike.boostEnd
         TimelineView(.animation(paused: end == nil)) { context in
             let left = end.map { max(0, $0.timeIntervalSince(context.date)) / bike.boostDuration } ?? 0
-            RoundedRectangle(cornerRadius: tileCornerRadius)
+            Capsule()
                 .inset(by: Self.lineWidth / 2)
                 .trim(from: 0, to: min(left, 1))
                 .stroke(AssistLevel.normal.color, style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round))
@@ -392,42 +390,56 @@ private struct BoostRing: View {
     }
 }
 
-private struct AssistWheel: View {
+/// Auto, Eco and Normal, one tap each. A long press offers the levels ridden rarely.
+private struct AssistSegments: View {
     private enum Choice: Hashable {
         case auto
         case level(AssistLevel)
     }
 
-    private static let selectedRowHalfHeight: CGFloat = 22
+    private static let choices: [Choice] = [.auto, .level(.eco), .level(.normal)]
+    private static let rare: [AssistLevel] = [.off, .sport, .turbo, .turboPlus]
 
     @Environment(BikeConnection.self) private var bike
     @Environment(AppSettings.self) private var settings
-    @State private var height: CGFloat = 0
 
     var body: some View {
         Picker("Assist", selection: selection) {
-            Text("Auto").tag(Choice.auto)
-            ForEach(AssistLevel.allCases, id: \.self) { level in
-                Text(level.name).tag(Choice.level(level))
+            ForEach(Self.choices, id: \.self) { choice in
+                Text(title(choice)).tag(Optional(choice))
             }
         }
-        .pickerStyle(.wheel)
-        .font(.largeTitle.weight(.bold))
-        .simultaneousGesture(SpatialTapGesture().onEnded { tap in
-            if !settings.autoAssist, abs(tap.location.y - height / 2) <= Self.selectedRowHalfHeight { bike.selectAuto() }
-        })
-        .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
-        .sensoryFeedback(.selection, trigger: settings.autoAssist)
+        .pickerStyle(.segmented)
+        .controlSize(.extraLarge)
+        .overlay { BoostRing() }
+        .contextMenu {
+            ForEach(Self.rare, id: \.self) { level in
+                Button(level.name) { bike.select(level) }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: current)
     }
 
-    private var selection: Binding<Choice> {
-        Binding {
-            settings.autoAssist ? .auto : .level(bike.displayedLevel ?? .off)
-        } set: { choice in
-            switch choice {
-            case .auto: bike.selectAuto()
-            case .level(let level): bike.select(level)
-            }
+    private var current: Choice? {
+        if settings.autoAssist { return .auto }
+        return bike.displayedLevel.map { .level($0) }
+    }
+
+    private var selection: Binding<Choice?> {
+        Binding { current } set: { $0.map(select) }
+    }
+
+    private func title(_ choice: Choice) -> String {
+        switch choice {
+        case .auto: "Auto"
+        case .level(let level): level.name
+        }
+    }
+
+    private func select(_ choice: Choice) {
+        switch choice {
+        case .auto: bike.selectAuto()
+        case .level(let level): bike.select(level)
         }
     }
 }
