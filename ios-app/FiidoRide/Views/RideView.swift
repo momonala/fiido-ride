@@ -26,6 +26,7 @@ private struct HUDView: View {
     @Environment(BikeConnection.self) private var bike
     @State private var topSafeArea: CGFloat = 0
     @State private var boosts = 0
+    @State private var poweredUntil: Date?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let columnNudge: CGFloat = 3
     private static let unitGap: CGFloat = 6
@@ -59,6 +60,11 @@ private struct HUDView: View {
                         .monospacedDigit()
                         .contentTransition(.numericText(value: stats?.speedKmh ?? 0))
                         .animation(.smooth(duration: 0.2), value: stats?.speedKmh)
+                        .shadow(color: .paleGold.opacity(poweredUntil == nil ? 0 : 0.9), radius: 6)
+                        .shadow(color: .gold.opacity(poweredUntil == nil ? 0 : 0.6), radius: 26)
+                        .shadow(color: .neonViolet.opacity(poweredUntil == nil ? 0 : 0.5), radius: 44)
+                        .animation(.easeInOut(duration: 0.4), value: poweredUntil == nil)
+                        .overlay { Supernova(trigger: boosts).frame(width: 900, height: 1500) }
                         .keyframeAnimator(initialValue: 1.0, trigger: boosts) { view, scale in
                             view.scaleEffect(reduceMotion ? 1 : scale)
                         } keyframes: { _ in
@@ -82,9 +88,19 @@ private struct HUDView: View {
             }
             .contentShape(.rect)
             .onTapGesture(count: 2) {
-                if bike.boost() { boosts += 1 }
+                guard bike.boost() else { return }
+                poweredUntil = bike.boostEnd
+                boosts += 1
             }
             .sensoryFeedback(.impact(weight: .heavy), trigger: boosts)
+            .task(id: poweredUntil) {
+                guard let until = poweredUntil else { return }
+                try? await Task.sleep(for: .seconds(max(0, until.timeIntervalSinceNow)))
+                if poweredUntil == until { poweredUntil = nil }
+            }
+            .onChange(of: bike.boostEnd == nil) { _, ended in
+                if ended { poweredUntil = nil }
+            }
 
             GlassEffectContainer(spacing: 12) {
                 HStack(spacing: 12) {
@@ -102,8 +118,11 @@ private struct HUDView: View {
         .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.top) { topSafeArea = $0 }
         .overlay(alignment: .top) { CornerControls(screenCornerRadius: topSafeArea).ignoresSafeArea() }
         .background {
-            LinearGradient(colors: [tint.opacity(0.75), tint.opacity(0.2)], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
+            ZStack {
+                LinearGradient(colors: [tint.opacity(0.75), tint.opacity(0.2)], startPoint: .top, endPoint: .bottom)
+                PowerUpGlow(until: poweredUntil, duration: bike.boostDuration)
+            }
+            .ignoresSafeArea()
         }
         .animation(.smooth, value: bike.displayedLevel)
     }
@@ -370,6 +389,182 @@ private struct PhoneBatteryBadge: View {
     }
 }
 
+/// While a boost runs: a white-gold aura pulsing behind the speed, energy rings on each beat, and lightning crackling
+/// out from the centre. The bolts get fewer, shorter and thinner as the boost runs down, so they show the time left.
+/// All of it adds light rather than painting over.
+private struct PowerUpGlow: View {
+    let until: Date?
+    let duration: TimeInterval
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private static let beatSeconds = 1.2
+    private static let beatColors: [Color] = [.gold, .electricBlue, .neonViolet]
+    private static let maxBolts = 12
+    private static let crackleRate = 14.0
+
+    var body: some View {
+        let active = until != nil
+        TimelineView(.animation(paused: !active || reduceMotion)) { context in
+            let time = context.date.timeIntervalSinceReferenceDate
+            let beat = reduceMotion ? 0 : pow(max(0, sin(time * 2 * .pi / Self.beatSeconds)), 2)
+            Canvas { canvas, size in
+                let center = CGPoint(x: size.width / 2, y: size.height * 0.42)
+                let wash = max(size.width, size.height)
+                canvas.fill(Path(CGRect(origin: .zero, size: size)),
+                            with: .radialGradient(Gradient(colors: [.gold.opacity(0.38), .neonViolet.opacity(0.2), .electricBlue.opacity(0.16), .clear]),
+                                                  center: center, startRadius: 0, endRadius: wash * 0.8))
+                canvas.drawLayer { aura in
+                    aura.addFilter(.blur(radius: 26))
+                    let radius = 190 * (1 + 0.14 * beat)
+                    aura.fill(Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius * 0.8, width: radius * 2, height: radius * 1.6)),
+                              with: .radialGradient(Gradient(stops: [
+                                  .init(color: .white.opacity(0.6 + 0.3 * beat), location: 0),
+                                  .init(color: .gold.opacity(0.55), location: 0.4),
+                                  .init(color: .neonViolet.opacity(0.35 + 0.2 * beat), location: 0.75),
+                                  .init(color: .clear, location: 1),
+                              ]), center: center, startRadius: 0, endRadius: radius))
+                }
+                guard !reduceMotion, let until else { return }
+                let start = until.addingTimeInterval(-duration)
+                let elapsed = context.date.timeIntervalSince(start)
+                if elapsed > 1 {
+                    let pulse = (elapsed - 1).truncatingRemainder(dividingBy: Self.beatSeconds) / Self.beatSeconds
+                    let index = Int((elapsed - 1) / Self.beatSeconds) % Self.beatColors.count
+                    let radius = 60 + pulse * size.width * 0.7
+                    canvas.drawLayer { ring in
+                        ring.addFilter(.blur(radius: 6))
+                        ring.stroke(Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)),
+                                    with: .color(Self.beatColors[index].opacity(0.7 * pow(1 - pulse, 1.5))), lineWidth: 8 * (1 - pulse) + 2)
+                    }
+                }
+                let remaining = max(0, 1 - elapsed / duration)
+                let count = Int((Double(Self.maxBolts) * remaining).rounded(.up))
+                var random = SeededRandom(seed: UInt64(time * Self.crackleRate) &* 7919)
+                let reach = max(size.width, size.height) * 0.55 * (0.35 + 0.65 * remaining)
+                var arcs: [(path: Path, color: Color)] = []
+                let base = random.next(in: 0...(2 * .pi))
+                let spacing = 2 * .pi / Double(max(count, 1))
+                for index in 0..<count {
+                    let angle = base + Double(index) * spacing + random.next(in: -0.35...0.35) * spacing
+                    let length = reach * random.next(in: 0.55...1)
+                    guard random.next(in: 0...1) < 0.85 else { continue }
+                    let color: Color = index.isMultiple(of: 2) ? .electricBlue : .neonViolet
+                    arcs.append((Bolt.path(from: center, angle: angle, start: 80, length: length, random: &random), color))
+                    if random.next(in: 0...1) < 0.5 {
+                        let fork = angle + random.next(in: 0.35...0.7) * (random.next(in: 0...1) < 0.5 ? -1 : 1)
+                        arcs.append((Bolt.path(from: center, angle: fork, start: 80 + length * 0.4, length: length * 0.4, random: &random), color))
+                    }
+                }
+                let width = 0.5 + 1.5 * remaining
+                canvas.drawLayer { glow in
+                    glow.addFilter(.blur(radius: 7))
+                    for arc in arcs {
+                        glow.stroke(arc.path, with: .color(arc.color.opacity(0.95)), style: StrokeStyle(lineWidth: 7 * width, lineCap: .round, lineJoin: .round))
+                    }
+                }
+                for arc in arcs {
+                    canvas.stroke(arc.path, with: .color(.white.opacity(0.95)), style: StrokeStyle(lineWidth: 1.8 * width, lineCap: .round, lineJoin: .round))
+                }
+            }
+        }
+        .blendMode(.plusLighter)
+        .opacity(active ? 1 : 0)
+        .animation(.easeInOut(duration: active ? 0.6 : 1.0), value: active)
+        .allowsHitTesting(false)
+    }
+}
+
+/// A jagged arc out from `center`: a random walk either side of a straight line, pulled back towards it at each step.
+private enum Bolt {
+    static func path(from center: CGPoint, angle: Double, start: Double, length: Double, random: inout SeededRandom) -> Path {
+        let direction = CGPoint(x: cos(angle), y: sin(angle))
+        let normal = CGPoint(x: -direction.y, y: direction.x)
+        let segments = 12
+        var offset = 0.0
+        var path = Path()
+        for step in 0...segments {
+            let along = start + length * Double(step) / Double(segments)
+            if step > 0 { offset = offset * 0.7 + random.next(in: -1...1) * length * 0.09 }
+            let point = CGPoint(x: center.x + direction.x * along + normal.x * offset, y: center.y + direction.y * along + normal.y * offset)
+            step == 0 ? path.move(to: point) : path.addLine(to: point)
+        }
+        return path
+    }
+}
+
+/// The moment a boost starts: a white-hot core that blooms into gold and fades, and one soft shockwave racing outward.
+private struct Supernova: View {
+    let trigger: Int
+    @State private var start: Date?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private static let seconds = 2.0
+    private static let waves: [(delay: Double, color: Color)] = [(0, .paleGold), (0.14, .electricBlue), (0.28, .neonViolet)]
+
+    var body: some View {
+        TimelineView(.animation(paused: start == nil)) { context in
+            Canvas { canvas, size in
+                guard let start else { return }
+                let t = context.date.timeIntervalSince(start)
+                guard t < Self.seconds else { return }
+                let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                let reach = max(size.width, size.height)
+
+                let core = min(1, t / 0.08) * exp(-max(0, t - 0.08) * 2.0)
+                let coreRadius = 100 + 560 * (1 - exp(-t * 4))
+                canvas.fill(Path(ellipseIn: CGRect(x: center.x - coreRadius, y: center.y - coreRadius, width: coreRadius * 2, height: coreRadius * 2)),
+                            with: .radialGradient(Gradient(stops: [
+                                .init(color: .white.opacity(core), location: 0),
+                                .init(color: .paleGold.opacity(0.9 * core), location: 0.2),
+                                .init(color: .gold.opacity(0.55 * core), location: 0.42),
+                                .init(color: .neonViolet.opacity(0.45 * core), location: 0.68),
+                                .init(color: .electricBlue.opacity(0.25 * core), location: 0.85),
+                                .init(color: .clear, location: 1),
+                            ]), center: center, startRadius: 0, endRadius: coreRadius))
+                canvas.drawLayer { bloom in
+                    bloom.addFilter(.blur(radius: 14))
+                    let radius = coreRadius * 0.35
+                    bloom.fill(Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)),
+                               with: .color(.white.opacity(core)))
+                }
+
+                for wave in Self.waves {
+                    let p = min(1, max(0, t - wave.delay) / 1.6)
+                    guard p > 0, p < 1 else { continue }
+                    let radius = 40 + (1 - pow(1 - p, 3)) * reach * 0.8
+                    canvas.drawLayer { ring in
+                        ring.addFilter(.blur(radius: 6 + 10 * p))
+                        ring.stroke(Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)),
+                                    with: .color(wave.color.opacity(0.9 * pow(1 - p, 1.3))), lineWidth: 12 + 24 * (1 - p))
+                    }
+                }
+            }
+        }
+        .blendMode(.plusLighter)
+        .allowsHitTesting(false)
+        .onChange(of: trigger) { if !reduceMotion { start = .now } }
+        .task(id: start) {
+            guard start != nil else { return }
+            try? await Task.sleep(for: .seconds(Self.seconds))
+            start = nil
+        }
+    }
+}
+
+/// SplitMix64, so each crackle of lightning is random-looking but the same within its frame.
+private struct SeededRandom {
+    private var state: UInt64
+
+    init(seed: UInt64) { state = seed }
+
+    mutating func next(in range: ClosedRange<Double>) -> Double {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        z ^= z >> 31
+        return range.lowerBound + Double(z >> 11) / Double(1 << 53) * (range.upperBound - range.lowerBound)
+    }
+}
+
 /// Drains around the assist selector while a boost holds Normal.
 private struct BoostRing: View {
     @Environment(BikeConnection.self) private var bike
@@ -382,7 +577,7 @@ private struct BoostRing: View {
             Capsule()
                 .inset(by: Self.lineWidth / 2)
                 .trim(from: 0, to: min(left, 1))
-                .stroke(AssistLevel.normal.color, style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round))
+                .stroke(Color.paleGold, style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round))
                 .opacity(end == nil ? 0 : 1)
         }
         .animation(.smooth(duration: 0.25), value: end == nil)

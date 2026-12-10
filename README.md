@@ -90,7 +90,7 @@ stateDiagram-v2
     Manual --> Normal: tap Auto
 ```
 
-- **Boost**, for overtaking: double-tap anywhere above the assist buttons and you get Normal for a few seconds at any speed.
+- **Boost**, for overtaking: double-tap anywhere above the assist selector and you get Normal for 10 seconds at any speed. It starts with a burst of light from the speed; while it runs, lightning crackles out from the centre, thinning as the time runs out.
 - Change level on the bike's own display and Auto steps aside until you tap Auto again.
 - With Auto on, switching the bike on in Sport or Turbo drops it straight to Normal or Eco.
 - Both speeds are set in Settings → Auto-Eco.

@@ -11,6 +11,9 @@ extension Color {
     static let neonViolet = Color(red: 0.69, green: 0.15, blue: 1.0)
     static let neonYellow = Color(red: 1.0, green: 0.92, blue: 0.0)
     static let neonRed = Color(red: 1.0, green: 0.16, blue: 0.24)
+    static let gold = Color(red: 1.0, green: 0.82, blue: 0.2)
+    static let paleGold = Color(red: 1.0, green: 0.95, blue: 0.72)
+    static let electricBlue = Color(red: 0.2, green: 0.5, blue: 1.0)
 }
 
 extension AssistLevel {
