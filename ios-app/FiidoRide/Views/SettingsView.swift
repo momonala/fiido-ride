@@ -106,7 +106,7 @@ struct SettingsView: View {
                 }
 
                 Section("Odometer") {
-                    OdometerCard(displayKm: bike.stats?.totalKm)
+                    OdometerCard(displayKm: bike.stats?.totalKm, closedRideCount: rides.count { !$0.isOpen })
                 }
 
                 Section("Hardware") {
@@ -165,10 +165,13 @@ struct SettingsView: View {
     }
 }
 
-/// Bike total split two ways: previous owner vs mine, and old display vs the current one.
+/// Bike total split two ways: previous owner vs mine, and old display vs the current one. Then battery cycles.
 private struct OdometerCard: View {
     @Environment(AppSettings.self) private var settings
+    @Environment(\.modelContext) private var context
     let displayKm: Double?
+    let closedRideCount: Int
+    @State private var cycleRides: Result<[CycleEstimate.Ride], Error>?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -195,18 +198,77 @@ private struct OdometerCard: View {
                          first: ("Old", AppSettings.oldDisplayAtSwapKm, Color.secondary.opacity(0.4)),
                          second: ("Current", displayKm, Color.neonGreen))
             }
+
+            CycleCount(rides: cycleRides, displayKm: displayKm)
         }
         .padding(.vertical, 6)
+        .task(id: closedRideCount) {
+            let container = context.container
+            do {
+                cycleRides = .success(try await Task.detached { try await CycleRideLoader(modelContainer: container).load() }.value)
+            } catch {
+                cycleRides = .failure(error)
+            }
+        }
+    }
+}
+
+/// Equivalent full cycles: what recorded rides used, plus every other km on the bike as if ridden in Normal.
+private struct CycleCount: View {
+    let rides: Result<[CycleEstimate.Ride], Error>?
+    let displayKm: Double?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Battery cycles").font(.caption).foregroundStyle(.secondary)
+                    Text(estimate.map { "≈ \(number($0.cycles, digits: 0))" } ?? "–")
+                        .font(.title3.weight(.semibold))
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text("Full charge").font(.caption).foregroundStyle(.secondary)
+                    Text(estimate.map { "≈ \(formatted(100 / $0.percentPerKm, "km", digits: 0))" } ?? "–")
+                        .font(.title3.weight(.semibold))
+                }
+            }
+            .monospacedDigit()
+
+            if let estimate {
+                SplitBar(title: "Cycles",
+                         first: ("Estimated", estimate.estimatedCycles, Color.secondary.opacity(0.4)),
+                         second: ("Measured", estimate.measuredCycles, Color.accentColor),
+                         unit: nil)
+            } else if let note {
+                Text(note).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var estimate: CycleEstimate? {
+        guard case .success(let rides) = rides else { return nil }
+        return CycleEstimate(rides: rides, odometerOffsetKm: AppSettings.oldDisplayAtSwapKm, odometerKm: displayKm)
+    }
+
+    private var note: String? {
+        switch rides {
+        case nil: nil
+        case .failure(let error): error.localizedDescription
+        case .success: "Needs \(formatted(CycleEstimate.minimumKm, "km", digits: 0)) of assisted riding to estimate."
+        }
     }
 }
 
 private struct SplitBar: View {
     let title: String
-    let first: (name: String, km: Double, color: Color)
-    let second: (name: String, km: Double, color: Color)
+    let first: (name: String, value: Double, color: Color)
+    let second: (name: String, value: Double, color: Color)
+    var unit: String? = "km"
 
     var body: some View {
-        let share = first.km / max(first.km + second.km, 1)
+        let total = first.value + second.value
+        let share = total > 0 ? first.value / total : 0
         VStack(alignment: .leading, spacing: 6) {
             Text(title.uppercased())
                 .font(.caption2.weight(.bold))
@@ -229,10 +291,10 @@ private struct SplitBar: View {
         }
     }
 
-    private func legend(_ part: (name: String, km: Double, color: Color)) -> some View {
+    private func legend(_ part: (name: String, value: Double, color: Color)) -> some View {
         HStack(spacing: 4) {
             Text(part.name).foregroundStyle(.secondary)
-            Text(formatted(part.km, "km")).fontWeight(.semibold)
+            Text(unit.map { formatted(part.value, $0) } ?? number(part.value)).fontWeight(.semibold)
         }
     }
 }

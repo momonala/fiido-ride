@@ -115,6 +115,8 @@ A ride starts when the bike is switched on and ends a couple of minutes after it
 
 Settings has an odometer card that's specific to this bike. It was bought used, and its display, which holds the odometer, was later replaced, so the display's own reading undercounts. The card adds the old display's last reading to the current one for the bike's real total, and subtracts the total at purchase for the distance ridden since. On another bike, leave both values unset (see Configuration) and the card simply shows the display's reading.
 
+Below that, the card estimates battery cycles: every percent the battery has discharged, divided by 100. Recorded rides count the battery they used. Every other km on the odometer (before the first recorded ride, between rides, and since the last one) counts at your own rate: battery used per assisted km over the recorded rides. The battery reading sags under load and in the cold and recovers at rest, so a ride's use runs from its start to the next ride's start, unless the bike was charged in between; that applies to the recorded rides' own count too. Next to the total, the card shows that rate as km on a full charge.
+
 ### Another bike
 
 The app sticks to the first bike it connects to. Settings → Connection → "Forget bike" drops it and pairs with the next Fiido in range; rides are kept. Keep other C21s out of range while pairing (they advertise even when off), and turn auto power off on someone else's bike.

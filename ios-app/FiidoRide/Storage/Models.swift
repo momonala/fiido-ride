@@ -17,6 +17,9 @@ final class Ride {
     var uploadedAt: Date?
     /// A ride without GPS: Incognita's `/dump` can't take it.
     var uploadSkipped = false
+    /// Km in Eco and in Normal or above, set once the ride is closed and counted.
+    var ecoKm: Double?
+    var normalKm: Double?
 
     var awaitsUpload: Bool { !isOpen && uploadedAt == nil && !uploadSkipped }
 
@@ -38,6 +41,13 @@ final class Ride {
     var duration: TimeInterval { end.timeIntervalSince(start) }
     /// A ride that ends higher than it started, after a start reading taken under load, counts as 0.
     var batteryUsed: Int { max(0, startBattery - endBattery) }
+
+    /// To the next ride's start rather than this ride's end, unless the bike was charged in between: the reading
+    /// sags under load and in the cold, and recovers at rest.
+    func batteryUsed(restedUntil next: Ride?) -> Int {
+        guard let next, !RideGroup.isCharge(from: endBattery, to: next.startBattery) else { return batteryUsed }
+        return max(0, startBattery - next.startBattery)
+    }
 
     var batteryPerKm: Double? { Self.batteryPerKm(used: batteryUsed, distanceKm: distanceKm) }
 
