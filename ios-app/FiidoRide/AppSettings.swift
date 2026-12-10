@@ -35,6 +35,7 @@ final class AppSettings {
 
     static let purchaseOdometerKm = kilometres(infoKey: "FiidoPurchaseOdometerKm")
     static let oldDisplayAtSwapKm = kilometres(infoKey: "FiidoOldDisplayKm")
+    static let beforeAppKmPerCharge = 50.0
 
     /// Set in Local.xcconfig; 0 when it isn't.
     private static func kilometres(infoKey: String) -> Double {

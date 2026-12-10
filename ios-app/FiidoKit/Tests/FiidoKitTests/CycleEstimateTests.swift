@@ -41,6 +41,19 @@ private func ride(from start: Double, eco: Double, normal: Double, used: Int) ->
     }
 }
 
+@Test func kmBeforeTheFirstRideUseTheirOwnRate() throws {
+    let rides = [
+        ride(from: 100, eco: 0, normal: 10, used: 20),
+        ride(from: 130, eco: 0, normal: 10, used: 20),
+    ]
+
+    let estimate = try #require(CycleEstimate(rides: rides, odometerOffsetKm: 0, current: nil, beforeFirstRidePercentPerKm: 1))
+
+    #expect(estimate.percentPerKm == 2)
+    // 100 km before the first ride at 1 %/km, 20 km between rides at 2 %/km.
+    #expect(abs(estimate.estimatedCycles - 1.4) < 1e-9)
+}
+
 @Test func ridesWithoutLevelsDoNotSkewTheAverage() throws {
     let rides = [
         ride(from: 0, eco: 0, normal: 10, used: 20),

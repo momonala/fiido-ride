@@ -3,6 +3,7 @@ import Foundation
 /// Equivalent full battery cycles: every percent ever discharged, divided by 100.
 /// Recorded rides count what they used. Km the app never saw (before the first ride,
 /// between rides, since the last one) count at the rides' battery use per assisted km.
+/// Km before the first ride use `beforeFirstRidePercentPerKm` instead, when given.
 public struct CycleEstimate: Equatable, Sendable {
     public struct Ride: Equatable, Sendable {
         public let end: Date
@@ -70,14 +71,16 @@ public struct CycleEstimate: Equatable, Sendable {
 
     /// `rides` oldest first, odometers as the display reads them; the bike's total is `odometerOffsetKm`
     /// plus that reading. `current` is the display's reading now and when it was taken, if known.
-    public init?(rides: [Ride], odometerOffsetKm: Double, current: (odometerKm: Double, time: Date)?) {
+    public init?(rides: [Ride], odometerOffsetKm: Double, current: (odometerKm: Double, time: Date)?,
+                 beforeFirstRidePercentPerKm: Double? = nil) {
         guard let perKm = Self.percentPerKm(rides) else { return nil }
         var measured = 0.0
         var estimated = 0.0
         var timeline: [Point] = []
         var odometerKm = -odometerOffsetKm
-        for ride in rides {
-            estimated += max(0, ride.startOdometerKm - odometerKm) * perKm / 100
+        for (index, ride) in rides.enumerated() {
+            let gapPerKm = index == 0 ? beforeFirstRidePercentPerKm ?? perKm : perKm
+            estimated += max(0, ride.startOdometerKm - odometerKm) * gapPerKm / 100
             measured += Double(ride.batteryUsed) / 100
             odometerKm = ride.endOdometerKm
             timeline.append(Point(time: ride.end, cycles: measured + estimated))

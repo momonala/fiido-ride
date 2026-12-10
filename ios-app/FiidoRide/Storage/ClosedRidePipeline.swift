@@ -143,6 +143,7 @@ extension [Ride] {
                                batteryUsed: ride.batteryUsed(restedUntil: next),
                                assistKm: CycleEstimate.AssistKm(ecoKm: ride.ecoKm ?? 0, normalKm: ride.normalKm ?? 0))
         }
-        return CycleEstimate(rides: inputs, odometerOffsetKm: AppSettings.oldDisplayAtSwapKm, current: current)
+        return CycleEstimate(rides: inputs, odometerOffsetKm: AppSettings.oldDisplayAtSwapKm, current: current,
+                             beforeFirstRidePercentPerKm: 100 / AppSettings.beforeAppKmPerCharge)
     }
 }
