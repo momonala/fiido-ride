@@ -8,21 +8,28 @@ struct StatsView: View {
     @Query(sort: \Ride.start) private var rides: [Ride]
     @SceneStorage("statsSpan") private var span = Period.Span.month
     @State private var anchor = Date.now
+    private let rebuilt = RebuiltRides.all
 
     var body: some View {
         let period = Period(span: span, containing: anchor)
         let current = rides.filter { period.contains($0.start) }
+        let currentRebuilt = rebuilt.filter { period.contains($0.start) }
+        let currentAll = allRides.filter { period.contains($0.start) }
         List {
-            if current.isEmpty {
+            if currentAll.isEmpty {
                 ContentUnavailableView("No rides", systemImage: "bicycle", description: Text(period.title))
                     .listRowBackground(Color.clear)
             } else {
                 Section {
-                    PeriodSummary(period: period, rides: current, previousKm: previousKm(before: period),
-                                  charges: charges(in: period))
+                    PeriodSummary(period: period, all: currentAll, previousKm: previousKm(before: period))
+                }
+                if !current.isEmpty {
+                    Section {
+                        BatterySummary(rides: current, charges: charges(in: period))
+                    }
                 }
                 Section {
-                    DistanceChart(period: period, rides: current)
+                    DistanceChart(period: period, rides: current, rebuilt: currentRebuilt)
                         .frame(height: 160)
                         .padding(.top, 8)
                 } header: {
@@ -74,7 +81,7 @@ struct StatsView: View {
             guard abs(width) > abs(drag.translation.height) else { return }
             let step = width < 0 ? 1 : -1
             let canStep = step < 0
-                ? (period.interval?.start ?? .distantPast) > (rides.first?.start ?? .now)
+                ? (period.interval?.start ?? .distantPast) > (allRides.first?.start ?? .now)
                 : !period.contains(.now)
             guard canStep, let date = period.stepped(by: step) else { return }
             withAnimation(.smooth(duration: 0.25)) { anchor = date }
@@ -88,12 +95,18 @@ struct StatsView: View {
         guard let start = period.interval?.start, let previous = period.previous, let earlier = previous.interval else { return nil }
         let toDate = period.contains(.now)
         let end = toDate ? min(earlier.start.addingTimeInterval(Date.now.timeIntervalSince(start)), earlier.end) : earlier.end
-        let km = rides.filter { $0.start >= earlier.start && $0.start < end }.map(\.distanceKm).reduce(0, +)
+        let km = allRides.filter { $0.start >= earlier.start && $0.start < end }.map(\.distanceKm).reduce(0, +)
         guard km > 0 else { return nil }
         return (km, toDate ? "\(previous.shortTitle) to date" : previous.shortTitle)
     }
 
+    /// Recorded and rebuilt rides, oldest first.
+    private var allRides: [any Riding] {
+        (rebuilt as [any Riding] + rides as [any Riding]).sorted { $0.start < $1.start }
+    }
+
     /// Charges that started in the period, grouped over all rides so a charge isn't cut at the period's edge.
+    /// Recorded rides only: rebuilt ones have no battery readings.
     private func charges(in period: Period) -> [RideGroup] {
         RideGroup.grouping(rides, by: .charges).filter { period.contains($0.start) }
     }
@@ -151,23 +164,30 @@ struct Period {
     }
 }
 
-/// Distance up top against the previous period, then a labelled row each for riding, speed, battery and assist.
+/// What Stats counts for both recorded rides and rides rebuilt from GPS.
+protocol Riding {
+    var start: Date { get }
+    var distanceKm: Double { get }
+    var duration: TimeInterval { get }
+    var climbMeters: Double? { get }
+    var maxSpeedKmh: Double { get }
+}
+
+extension Ride: Riding {}
+extension RebuiltRide: Riding {}
+
+/// Distance up top against the previous period, then a labelled row each for riding and speed, over recorded and
+/// rebuilt rides.
 private struct PeriodSummary: View {
     let period: Period
-    let rides: [Ride]
+    /// Recorded and rebuilt, oldest first.
+    let all: [any Riding]
     let previousKm: (km: Double, title: String)?
-    let charges: [RideGroup]
 
     var body: some View {
-        let distanceKm = rides.map(\.distanceKm).reduce(0, +)
-        let duration = rides.map(\.duration).reduce(0, +)
-        let batteryUsed = rides.map(\.batteryUsed).reduce(0, +)
-        let perKm = Ride.batteryPerKm(used: batteryUsed, distanceKm: distanceKm)
-        let climbs = rides.compactMap(\.climbMeters)
-        let levels = [AssistLevel.eco, .normal].compactMap { level -> (level: AssistLevel, seconds: Double)? in
-            let seconds = rides.compactMap { $0.secondsInLevel[level] }.reduce(0, +)
-            return seconds > 0 ? (level, seconds) : nil
-        }
+        let distanceKm = all.map(\.distanceKm).reduce(0, +)
+        let duration = all.map(\.duration).reduce(0, +)
+        let climbs = all.compactMap(\.climbMeters)
 
         VStack(alignment: .leading, spacing: 14) {
             if period.span != .all {
@@ -194,8 +214,8 @@ private struct PeriodSummary: View {
                 GridRow {
                     SectionLabel("Riding", icon: "bicycle")
                     HStack(spacing: 12) {
-                        Stat("Rides", "\(rides.count)")
-                        Stat("Days", "\(Set(rides.map { Calendar.current.startOfDay(for: $0.start) }).count)")
+                        Stat("Rides", "\(all.count)")
+                        Stat("Days", "\(Set(all.map { Calendar.current.startOfDay(for: $0.start) }).count)")
                         Stat("Time", Duration.seconds(duration).formatted(.units(allowed: [.days, .hours], width: .narrow).locale(.posix)))
                         if !climbs.isEmpty {
                             Stat("Climb", formatted(climbs.reduce(0, +), "m", digits: 0))
@@ -206,21 +226,11 @@ private struct PeriodSummary: View {
                 GridRow {
                     SectionLabel("Speed", icon: "speedometer")
                     Stat("Average", formatted(duration > 0 ? distanceKm / (duration / 3600) : nil, "km/h"))
-                    Stat("Top", formatted(rides.map(\.maxSpeedKmh).max(), "km/h"))
-                    Stat("Per ride", formatted(distanceKm / Double(rides.count), "km"))
-                }
-                GridRow {
-                    SectionLabel("Battery", icon: "battery.75percent")
-                    Stat("Charges", "\(charges.count { $0.startsAfterCharge })")
-                    Stat("Full charge", formatted(perKm.map { 100 / $0 }, "km", digits: 0))
-                    Stat("Cycles", number(Double(batteryUsed) / 100))
-                }
-                if !levels.isEmpty {
-                    GridRow {
-                        SectionLabel("Assist", icon: "bolt.fill")
-                        LevelSplit(timeInLevel: levels)
-                            .gridCellColumns(3)
-                    }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Stat("Top", formatted(all.map(\.maxSpeedKmh).max(), "km/h"))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Stat("Per ride", formatted(distanceKm / Double(all.count), "km"))
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
@@ -236,31 +246,72 @@ private struct PeriodSummary: View {
                     .imageScale(.small)
                 Text("\(abs(change).formatted(.percent.precision(.fractionLength(0)))) vs \(previousKm.title)")
             }
-        } else if period.span == .all, let first = rides.first {
-            Text("since \(first.start.formatted(.dateTime.day().month().year()))")
         }
     }
 }
 
-/// Distance per day in a month, per month otherwise.
+/// Battery use and the Eco/Normal split, from recorded rides only: rebuilt rides have neither.
+private struct BatterySummary: View {
+    let rides: [Ride]
+    let charges: [RideGroup]
+
+    var body: some View {
+        let batteryUsed = rides.map(\.batteryUsed).reduce(0, +)
+        let perKm = Ride.batteryPerKm(used: batteryUsed, distanceKm: rides.map(\.distanceKm).reduce(0, +))
+        let levels = [AssistLevel.eco, .normal].compactMap { level -> (level: AssistLevel, seconds: Double)? in
+            let seconds = rides.compactMap { $0.secondsInLevel[level] }.reduce(0, +)
+            return seconds > 0 ? (level, seconds) : nil
+        }
+
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 14) {
+            GridRow {
+                SectionLabel("Battery", icon: "battery.75percent")
+                Stat("Charges", "\(charges.count { $0.startsAfterCharge })")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Stat("Full charge", formatted(perKm.map { 100 / $0 }, "km", digits: 0))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Stat("Cycles", number(Double(batteryUsed) / 100))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if !levels.isEmpty {
+                GridRow {
+                    SectionLabel("Assist", icon: "bolt.fill")
+                    LevelSplit(timeInLevel: levels)
+                        .gridCellColumns(3)
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+/// Distance per day in a month, per month otherwise, with rebuilt rides stacked in a lighter shade.
 private struct DistanceChart: View {
     let period: Period
     let rides: [Ride]
+    let rebuilt: [RebuiltRide]
 
     var body: some View {
         let unit: Calendar.Component = period.span == .month ? .day : .month
-        Chart(rides) {
-            BarMark(x: .value("Date", $0.start, unit: unit), y: .value("km", $0.distanceKm))
-                .foregroundStyle(Color.accentColor)
+        let bars = rides.map { (start: $0.start, km: $0.distanceKm, source: Self.recorded) }
+            + rebuilt.map { (start: $0.start, km: $0.distanceKm, source: Self.rebuiltSource) }
+        Chart(bars.indices, id: \.self) { index in
+            BarMark(x: .value("Date", bars[index].start, unit: unit), y: .value("km", bars[index].km))
+                .foregroundStyle(by: .value("Source", bars[index].source))
         }
-        .chartXScale(domain: period.interval.map { $0.start...$0.end } ?? chartDomain)
+        .chartForegroundStyleScale([Self.recorded: Color.accentColor, Self.rebuiltSource: Color.accentColor.opacity(0.4)])
+        .chartLegend(rebuilt.isEmpty ? .hidden : .visible)
+        .chartXScale(domain: period.interval.map { $0.start...$0.end } ?? chartDomain(bars.map(\.start)))
         .chartYAxisLabel("km", position: .trailing, alignment: .center)
     }
 
-    private var chartDomain: ClosedRange<Date> {
+    private static let recorded = "Recorded"
+    private static let rebuiltSource = "Rebuilt from GPS"
+
+    private func chartDomain(_ starts: [Date]) -> ClosedRange<Date> {
         let calendar = Calendar.current
-        let start = rides.first.flatMap { calendar.dateInterval(of: .month, for: $0.start)?.start } ?? .now
-        let end = rides.last.flatMap { calendar.dateInterval(of: .month, for: $0.start)?.end } ?? .now
+        let start = starts.min().flatMap { calendar.dateInterval(of: .month, for: $0)?.start } ?? .now
+        let end = starts.max().flatMap { calendar.dateInterval(of: .month, for: $0)?.end } ?? .now
         return start...end
     }
 }

@@ -113,6 +113,8 @@ A ride starts when the bike is switched on and ends a couple of minutes after it
 
 The Stats segment totals a month, a year or all time; the arrows step back through earlier months or years. It shows distance against the same stretch of the previous period, rides, days and time ridden, speed, climb, charges, range on a full charge, cycles used and the split of time between Eco and Normal. Below that come charts of distance per day or month, km per charge with a trend line (one dot for each charge that used at least 20% of the battery), the running battery-cycle total from the odometer card and, last, km per charge against the air temperature it was ridden in, with how many km each degree is worth. A charge's temperature is the average over its rides, weighted by distance.
 
+Stats also counts rides from before the app, rebuilt from the phone's GPS (see [Rebuilt rides](#rebuilt-rides)). They add to distance, rides, days, time, climb and speed (their top speed comes from GPS, so it's less exact), and show as lighter bars in the distance chart. They have no battery or assist data, so the separate battery card (charges, full charge, cycles and the Eco/Normal split) and the battery charts use recorded rides only. They don't appear in the Rides, Days or Charges lists.
+
 ### Odometer card
 
 Settings has an odometer card that's specific to this bike. It was bought used, and its display, which holds the odometer, was later replaced, so the display's own reading undercounts. The card adds the old display's last reading to the current one for the bike's real total, and subtracts the total at purchase for the distance ridden since. On another bike, leave both values unset (see Configuration) and the card simply shows the display's reading.
