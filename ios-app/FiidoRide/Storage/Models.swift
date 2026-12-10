@@ -1,3 +1,4 @@
+import FiidoKit
 import Foundation
 import SwiftData
 
@@ -17,9 +18,13 @@ final class Ride {
     var uploadedAt: Date?
     /// A ride without GPS: Incognita's `/dump` can't take it.
     var uploadSkipped = false
-    /// Km in Eco and in Normal or above, set once the ride is closed and counted.
+    /// Set together once the ride is closed, by `RideSummarizer`. Km in Eco and in Normal or above.
     var ecoKm: Double?
     var normalKm: Double?
+    /// Moving seconds per assist level, in `AssistLevel.allCases` order.
+    var levelSeconds: [Double]?
+    /// Nil without enough accurate GPS.
+    var climbMeters: Double?
 
     var awaitsUpload: Bool { !isOpen && uploadedAt == nil && !uploadSkipped }
 
@@ -50,6 +55,12 @@ final class Ride {
     }
 
     var batteryPerKm: Double? { Self.batteryPerKm(used: batteryUsed, distanceKm: distanceKm) }
+
+    var isSummarized: Bool { levelSeconds != nil }
+
+    var secondsInLevel: [AssistLevel: Double] {
+        Dictionary(uniqueKeysWithValues: zip(AssistLevel.allCases, levelSeconds ?? []).map { ($0, $1) })
+    }
 
     static func batteryPerKm(used: Int, distanceKm: Double) -> Double? {
         distanceKm >= 1 && used > 0 ? Double(used) / distanceKm : nil

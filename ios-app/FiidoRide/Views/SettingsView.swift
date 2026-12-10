@@ -106,7 +106,7 @@ struct SettingsView: View {
                 }
 
                 Section("Odometer") {
-                    OdometerCard(displayKm: bike.stats?.totalKm, closedRideCount: rides.count { !$0.isOpen })
+                    OdometerCard(displayKm: bike.stats?.totalKm)
                 }
 
                 Section("Hardware") {
@@ -168,10 +168,8 @@ struct SettingsView: View {
 /// Bike total split two ways: previous owner vs mine, and old display vs the current one. Then battery cycles.
 private struct OdometerCard: View {
     @Environment(AppSettings.self) private var settings
-    @Environment(\.modelContext) private var context
+    @Query(filter: #Predicate<Ride> { !$0.isOpen }, sort: \Ride.start) private var closedRides: [Ride]
     let displayKm: Double?
-    let closedRideCount: Int
-    @State private var cycleRides: Result<[CycleEstimate.Ride], Error>?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -199,24 +197,24 @@ private struct OdometerCard: View {
                          second: ("Current", displayKm, Color.neonGreen))
             }
 
-            CycleCount(rides: cycleRides, displayKm: displayKm)
+            CycleCount(estimate: estimate, note: note)
         }
         .padding(.vertical, 6)
-        .task(id: closedRideCount) {
-            let container = context.container
-            do {
-                cycleRides = .success(try await Task.detached { try await CycleRideLoader(modelContainer: container).load() }.value)
-            } catch {
-                cycleRides = .failure(error)
-            }
-        }
+    }
+
+    private var estimate: CycleEstimate? {
+        closedRides.cycleEstimate(current: displayKm.map { ($0, .now) })
+    }
+
+    private var note: String {
+        "Needs \(formatted(CycleEstimate.minimumKm, "km", digits: 0)) of assisted riding to estimate."
     }
 }
 
 /// Equivalent full cycles: what recorded rides used, plus every other km on the bike as if ridden in Normal.
 private struct CycleCount: View {
-    let rides: Result<[CycleEstimate.Ride], Error>?
-    let displayKm: Double?
+    let estimate: CycleEstimate?
+    let note: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -240,22 +238,9 @@ private struct CycleCount: View {
                          first: ("Estimated", estimate.estimatedCycles, Color.secondary.opacity(0.4)),
                          second: ("Measured", estimate.measuredCycles, Color.accentColor),
                          unit: nil)
-            } else if let note {
+            } else {
                 Text(note).font(.caption).foregroundStyle(.secondary)
             }
-        }
-    }
-
-    private var estimate: CycleEstimate? {
-        guard case .success(let rides) = rides else { return nil }
-        return CycleEstimate(rides: rides, odometerOffsetKm: AppSettings.oldDisplayAtSwapKm, odometerKm: displayKm)
-    }
-
-    private var note: String? {
-        switch rides {
-        case nil: nil
-        case .failure(let error): error.localizedDescription
-        case .success: "Needs \(formatted(CycleEstimate.minimumKm, "km", digits: 0)) of assisted riding to estimate."
         }
     }
 }

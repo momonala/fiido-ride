@@ -111,6 +111,8 @@ A ride starts when the bike is switched on and ends a couple of minutes after it
 - the route on a map
 - charts of speed (time spent at each speed per assist level, or speed over time), battery (against distance or time) and altitude. Swipe between chart pages, pinch to zoom along the x axis, double-tap to reset.
 
+The Stats segment totals a month, a year or all time; the arrows step back through earlier months or years. It shows distance against the same stretch of the previous period, rides, days and time ridden, speed, climb, charges, range on a full charge, cycles used and the split of time between Eco and Normal. Below that come charts of distance per day or month, km per charge with a trend line (one dot for each charge that used at least 20% of the battery), and the running battery-cycle total from the odometer card.
+
 ### Odometer card
 
 Settings has an odometer card that's specific to this bike. It was bought used, and its display, which holds the odometer, was later replaced, so the display's own reading undercounts. The card adds the old display's last reading to the current one for the bike's real total, and subtracts the total at purchase for the distance ridden since. On another bike, leave both values unset (see Configuration) and the card simply shows the display's reading.

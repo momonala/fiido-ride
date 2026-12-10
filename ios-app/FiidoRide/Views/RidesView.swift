@@ -7,60 +7,85 @@ import SwiftUI
 
 struct RidesView: View {
     @Query(sort: \Ride.start, order: .reverse) private var rides: [Ride]
-    @SceneStorage("ridesGrouping") private var grouping = RideGroup.Kind.days
+    @SceneStorage("ridesGrouping") private var mode = Mode.days
     @Environment(\.modelContext) private var context
     @State private var failure: String?
 
     var body: some View {
         NavigationStack {
-            List {
-                if grouping == .rides {
-                    ForEach(rides) { ride in
-                        let single = RideGroup(kind: .rides, rides: [ride])
-                        NavigationLink(value: single) { GroupRow(group: single) }
-                            .listRowInsets(.horizontal, Self.rowInset)
-                            .navigationLinkIndicatorVisibility(.hidden)
-                            .deleteDisabled(ride.isOpen)
-                    }
-                    .onDelete { offsets in
-                        do {
-                            try offsets.map { rides[$0] }.forEach(context.deleteRide)
-                        } catch {
-                            failure = error.localizedDescription
-                        }
-                    }
+            Group {
+                if let grouping = mode.grouping {
+                    list(grouping)
                 } else {
-                    ForEach(RideGroup.grouping(rides.reversed(), by: grouping)) { group in
-                        NavigationLink(value: group) { GroupRow(group: group) }
-                            .listRowInsets(.horizontal, Self.rowInset)
-                            .navigationLinkIndicatorVisibility(.hidden)
-                    }
+                    StatsView()
                 }
             }
-            .contentMargins(.horizontal, Self.sideMargin, for: .scrollContent)
-            .contentMargins(.top, Self.topMargin, for: .scrollContent)
-            .animation(.smooth(duration: 0.25), value: grouping)
-            .safeAreaInset(edge: .top) {
-                Picker("Group", selection: $grouping) {
-                    ForEach(RideGroup.Kind.allCases) { Text($0.rawValue).tag($0) }
+            .animation(.smooth(duration: 0.25), value: mode)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Picker("Group", selection: $mode) {
+                    ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal, Self.sideMargin)
                 .padding(.bottom, 8)
+                .background(Color(uiColor: .systemGroupedBackground))
             }
-            .overlay {
-                if rides.isEmpty {
-                    ContentUnavailableView("No rides", systemImage: "bicycle")
-                }
-            }
-            .failureAlert("Delete failed", message: $failure)
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: RideGroup.self) { RideDetailView(group: $0) }
         }
     }
 
-    private static let sideMargin: CGFloat = 12
-    private static let topMargin: CGFloat = 4
+    enum Mode: String, CaseIterable, Identifiable {
+        case rides = "Rides", days = "Days", charges = "Charges", stats = "Stats"
+        var id: Self { self }
+
+        var grouping: RideGroup.Kind? {
+            switch self {
+            case .rides: .rides
+            case .days: .days
+            case .charges: .charges
+            case .stats: nil
+            }
+        }
+    }
+
+    private func list(_ grouping: RideGroup.Kind) -> some View {
+        List {
+            if grouping == .rides {
+                ForEach(rides) { ride in
+                    let single = RideGroup(kind: .rides, rides: [ride])
+                    NavigationLink(value: single) { GroupRow(group: single) }
+                        .listRowInsets(.horizontal, Self.rowInset)
+                        .navigationLinkIndicatorVisibility(.hidden)
+                        .deleteDisabled(ride.isOpen)
+                }
+                .onDelete { offsets in
+                    do {
+                        try offsets.map { rides[$0] }.forEach(context.deleteRide)
+                    } catch {
+                        failure = error.localizedDescription
+                    }
+                }
+            } else {
+                ForEach(RideGroup.grouping(rides.reversed(), by: grouping)) { group in
+                    NavigationLink(value: group) { GroupRow(group: group) }
+                        .listRowInsets(.horizontal, Self.rowInset)
+                        .navigationLinkIndicatorVisibility(.hidden)
+                }
+            }
+        }
+        .contentMargins(.horizontal, Self.sideMargin, for: .scrollContent)
+        .contentMargins(.top, Self.topMargin, for: .scrollContent)
+        .overlay {
+            if rides.isEmpty {
+                ContentUnavailableView("No rides", systemImage: "bicycle")
+            }
+        }
+        .failureAlert("Delete failed", message: $failure)
+    }
+
+    static let sideMargin: CGFloat = 12
+    static let topMargin: CGFloat = 4
     private static let rowInset: CGFloat = 16
 }
 
@@ -219,7 +244,7 @@ private struct RideSummary: View {
     }
 }
 
-private struct Stat: View {
+struct Stat: View {
     let title: String
     let value: String
 
@@ -247,7 +272,7 @@ private struct Stat: View {
     }
 }
 
-private struct SectionLabel: View {
+struct SectionLabel: View {
     let title: String
     let icon: String
 
@@ -297,7 +322,7 @@ private struct BatteryBar: View {
 }
 
 /// Share of time in each assist level as one stacked bar.
-private struct LevelSplit: View {
+struct LevelSplit: View {
     let timeInLevel: [(level: AssistLevel, seconds: Double)]
 
     var body: some View {
@@ -576,10 +601,8 @@ struct RideDetailView: View {
     }
 
     private static let openRideReloadSeconds = 10.0
-    private static let longestCountedGapSeconds = 10.0
     private static let maxChartPoints = 1500
     private static let maxGroupChartPoints = 300
-    private static let worstHorizontalAccuracyMeters = 20.0
     private static let pageDotsHeight: CGFloat = 34
     private static let pagedChartInsets = EdgeInsets(top: 8, leading: 16, bottom: 0, trailing: 16)
     private static let chartTopRoom: CGFloat = 12
@@ -629,11 +652,9 @@ struct RideDetailView: View {
                                distanceKm: coveredKm + $0.totalKm - ride.startOdometerKm, battery: battery, level: $0.level)
                 }
             }
-            for (previous, next) in zip(rideSamples, rideSamples.dropFirst()) where previous.speedKmh > 0 {
-                let gap = min(next.time.timeIntervalSince(previous.time), Self.longestCountedGapSeconds)
-                guard let level = previous.level else { continue }
-                seconds[level, default: 0] += gap
-                secondsAtSpeed[level, default: [:]][previous.speedKmh, default: 0] += gap
+            for stretch in MovingStretch.stretches(rideSamples.map { ($0.time, $0.speedKmh, $0.level) }) {
+                seconds[stretch.level, default: 0] += stretch.seconds
+                secondsAtSpeed[stretch.level, default: [:]][stretch.speedKmh, default: 0] += stretch.seconds
             }
             all += rideSamples
             coveredKm += ride.distanceKm
@@ -644,7 +665,7 @@ struct RideDetailView: View {
             ))) ?? []
             routes.append(points.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) })
 
-            let accurate = points.filter { $0.horizontalAccuracy <= Self.worstHorizontalAccuracyMeters }
+            let accurate = points.accurate
             if accurate.count > 1 {
                 let elevation = Elevation(altitudes: accurate.map(\.altitude))
                 elevations.append(elevation)
