@@ -7,7 +7,7 @@ private let start = Date(timeIntervalSince1970: 1_765_179_662.512)
 private let upload = RideUpload(
     summary: .init(id: UUID(uuidString: "6F1C0E4A-1B2C-4D3E-8F90-112233445566")!, start: start,
                    end: start + 1485.25, startOdometerKm: 1834.2, endOdometerKm: 1841.9,
-                   startBattery: 81, endBattery: 66, maxSpeedKmh: 26.4),
+                   startBattery: 81, endBattery: 66, maxSpeedKmh: 26.4, temperatureC: 1.5),
     frames: [StoredFrame(time: start, register: 0x02, payload: [0x0A, 0x1B, 0xFF, 0x00])],
     fixes: [GPSFix(time: start + 0.75, latitude: 52.52, longitude: 13.405, altitude: 41.2,
                    speedKmh: 18.288, course: 92, horizontalAccuracy: 4.7)]
@@ -30,6 +30,7 @@ private func sameMillisecond(_ a: Date, _ b: Date) -> Bool { abs(a.timeIntervalS
     #expect(summary.startOdometerKm == expected.startOdometerKm && summary.endOdometerKm == expected.endOdometerKm)
     #expect(summary.startBattery == expected.startBattery && summary.endBattery == expected.endBattery)
     #expect(summary.maxSpeedKmh == expected.maxSpeedKmh)
+    #expect(summary.temperatureC == 1.5)
     #expect(decoded.frames.count == 1 && sameMillisecond(decoded.frames[0].time, start))
     #expect(decoded.frames.map(\.register) == [0x02])
     #expect(decoded.frames.map(\.payload) == [[0x0A, 0x1B, 0xFF, 0x00]])
@@ -72,6 +73,7 @@ private func sameMillisecond(_ a: Date, _ b: Date) -> Bool { abs(a.timeIntervalS
     #expect(ride["schema"] as? Int == 1)
     #expect(ride["app_version"] as? String == "0.4.1")
     #expect((ride["ride"] as? [String: Any])?["start_odometer_km"] as? Double == 1834.2)
+    #expect((ride["ride"] as? [String: Any])?["temperature_c"] as? Double == 1.5, "the key Incognita reads")
     let frame = try #require((ride["frames"] as? [[Any]])?.first)
     #expect(frame[1] as? Int == 2)
     #expect(frame[2] as? String == "0A1BFF00")

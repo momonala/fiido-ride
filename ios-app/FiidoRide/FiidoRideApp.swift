@@ -4,8 +4,7 @@ import SwiftUI
 @main
 struct FiidoRideApp: App {
     private let container: ModelContainer
-    private let uploads: RideUploads?
-    private let summaries: RideSummaries
+    private let pipeline: ClosedRidePipeline
     @State private var settings: AppSettings
     @State private var location: LocationTracker
     @State private var recorder: RideRecorder
@@ -21,11 +20,10 @@ struct FiidoRideApp: App {
         let settings = AppSettings()
         let location = LocationTracker()
         let uploads = RideUploads(container: container)
-        let summaries = RideSummaries(container: container)
-        let recorder = RideRecorder(context: container.mainContext, location: location, uploads: uploads, summaries: summaries)
+        let pipeline = ClosedRidePipeline(container: container, uploads: uploads)
+        let recorder = RideRecorder(context: container.mainContext, location: location, pipeline: pipeline)
         self.container = container
-        self.uploads = uploads
-        self.summaries = summaries
+        self.pipeline = pipeline
         _settings = State(initialValue: settings)
         _location = State(initialValue: location)
         _recorder = State(initialValue: recorder)
@@ -34,7 +32,7 @@ struct FiidoRideApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView(uploads: uploads, summaries: summaries)
+            RootView(pipeline: pipeline)
                 .environment(settings)
                 .environment(location)
                 .environment(recorder)
@@ -45,8 +43,7 @@ struct FiidoRideApp: App {
 }
 
 struct RootView: View {
-    let uploads: RideUploads?
-    let summaries: RideSummaries
+    let pipeline: ClosedRidePipeline
     @Environment(LocationTracker.self) private var location
     @Environment(\.scenePhase) private var scenePhase
 
@@ -59,10 +56,7 @@ struct RootView: View {
         .tabBarMinimizeBehavior(.onScrollDown)
         .task { location.requestAuthorization() }
         .onChange(of: scenePhase, initial: true) { _, phase in
-            if phase == .active {
-                uploads?.start()
-                summaries.start()
-            }
+            if phase == .active { pipeline.start() }
         }
     }
 }

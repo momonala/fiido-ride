@@ -14,8 +14,7 @@ final class RideRecorder {
 
     @ObservationIgnored private let context: ModelContext
     @ObservationIgnored private let location: LocationTracker
-    @ObservationIgnored private let uploads: RideUploads?
-    @ObservationIgnored private let summaries: RideSummaries
+    @ObservationIgnored private let pipeline: ClosedRidePipeline
     @ObservationIgnored private var lastActive = Date.distantPast
     @ObservationIgnored private var lastFrame = Date.distantPast
     @ObservationIgnored private var startBatteryPending = false
@@ -24,11 +23,10 @@ final class RideRecorder {
     private let idleTimeout: TimeInterval = 120
     private static let log = Logger(subsystem: "org.mnalavadi.FiidoRide", category: "RideRecorder")
 
-    init(context: ModelContext, location: LocationTracker, uploads: RideUploads?, summaries: RideSummaries) {
+    init(context: ModelContext, location: LocationTracker, pipeline: ClosedRidePipeline) {
         self.context = context
         self.location = location
-        self.uploads = uploads
-        self.summaries = summaries
+        self.pipeline = pipeline
         location.onLocation = { [weak self] in self?.record($0) }
         closeLeftoverRides()
     }
@@ -107,8 +105,7 @@ final class RideRecorder {
         currentRide = nil
         location.stop()
         keepOrDiscard(ride)
-        uploads?.start()
-        summaries.start()
+        pipeline.start()
     }
 
     private func closeLeftoverRides() {

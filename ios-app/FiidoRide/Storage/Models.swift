@@ -25,6 +25,8 @@ final class Ride {
     var levelSeconds: [Double]?
     /// Nil without enough accurate GPS.
     var climbMeters: Double?
+    /// Air temperature where and when the ride started, filled in from Open-Meteo once it's closed.
+    var temperatureC: Double?
 
     var awaitsUpload: Bool { !isOpen && uploadedAt == nil && !uploadSkipped }
 

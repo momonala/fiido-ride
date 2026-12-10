@@ -12,9 +12,11 @@ public struct RideUpload: Sendable {
         public let startBattery: Int
         public let endBattery: Int
         public let maxSpeedKmh: Double
+        /// Air temperature where and when the ride started; left out when it couldn't be looked up.
+        public let temperatureC: Double?
 
         public init(id: UUID, start: Date, end: Date, startOdometerKm: Double, endOdometerKm: Double,
-                    startBattery: Int, endBattery: Int, maxSpeedKmh: Double) {
+                    startBattery: Int, endBattery: Int, maxSpeedKmh: Double, temperatureC: Double?) {
             self.id = id
             self.start = start
             self.end = end
@@ -23,6 +25,7 @@ public struct RideUpload: Sendable {
             self.startBattery = startBattery
             self.endBattery = endBattery
             self.maxSpeedKmh = maxSpeedKmh
+            self.temperatureC = temperatureC
         }
     }
 

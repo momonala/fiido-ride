@@ -63,7 +63,7 @@ func iso(_ date: Date) -> ExportValue {
 }
 
 let rideColumns = ["id", "start", "end", "start_odometer_km", "end_odometer_km", "distance_km",
-                   "start_battery_pct", "end_battery_pct", "max_speed_kmh"]
+                   "start_battery_pct", "end_battery_pct", "max_speed_kmh", "temperature_c"]
 let perRide = ["ride_id", "time"]
 
 /// Column types come from the bound values; SQLite stores each as given.
@@ -95,6 +95,7 @@ func convert(rideFolder: String, output: String) throws -> [String: Int] {
             .text(ride.id.uuidString), iso(ride.start), iso(ride.end),
             .double(ride.startOdometerKm), .double(ride.endOdometerKm), .double(ride.endOdometerKm - ride.startOdometerKm),
             .int(ride.startBattery), .int(ride.endBattery), .double(ride.maxSpeedKmh),
+            ride.temperatureC.map(ExportValue.double),
         ]
     }
 

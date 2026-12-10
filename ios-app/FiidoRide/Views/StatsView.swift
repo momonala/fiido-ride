@@ -39,6 +39,17 @@ struct StatsView: View {
                     }
                 }
                 CycleSection(rides: rides, period: period)
+                let byTemperature = range.compactMap { charge in
+                    charge.temperatureC.map { (time: charge.time, celsius: $0, km: charge.km) }
+                }
+                if byTemperature.count > 1 {
+                    Section {
+                        TemperatureChart(points: byTemperature)
+                            .padding(.top, 8)
+                    } header: {
+                        Label("Km per charge by temperature", systemImage: "thermometer.medium")
+                    }
+                }
             }
         }
         .contentMargins(.horizontal, RidesView.sideMargin, for: .scrollContent)
@@ -258,12 +269,14 @@ private struct DistanceChart: View {
 private struct ChargeRange: Identifiable {
     let time: Date
     let km: Double
+    let temperatureC: Double?
     var id: Date { time }
 
     init?(_ charge: RideGroup) {
         guard charge.batteryUsed >= Self.minimumUsedPercent, let perKm = charge.batteryPerKm else { return nil }
         time = charge.start
         km = 100 / perKm
+        temperatureC = charge.rides.ridingTemperatureC
     }
 
     private static let minimumUsedPercent = 20
@@ -280,9 +293,10 @@ private struct RangeChart: View {
                 PointMark(x: .value("Date", $0.time), y: .value("km", $0.km))
                     .foregroundStyle(.green)
             }
-            if let trend {
-                ForEach(trend, id: \.time) {
-                    LineMark(x: .value("Date", $0.time), y: .value("Trend", $0.km))
+            if let first = points.first?.time, let last = points.last?.time,
+               let line = TrendLine(points.map { ($0.time.timeIntervalSince(first), $0.km) }) {
+                ForEach([first, last], id: \.self) { time in
+                    LineMark(x: .value("Date", time), y: .value("Trend", line.y(at: time.timeIntervalSince(first))))
                         .foregroundStyle(.green.opacity(0.5))
                         .lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 4]))
                 }
@@ -291,20 +305,71 @@ private struct RangeChart: View {
         .chartYScale(domain: .automatic(includesZero: false))
         .chartYAxisLabel("km", position: .trailing, alignment: .center)
     }
+}
 
-    /// Least squares line from the first charge to the last.
-    private var trend: [(time: Date, km: Double)]? {
-        guard let first = points.first?.time, let last = points.last?.time, last > first else { return nil }
-        let xs = points.map { $0.time.timeIntervalSince(first) }
-        let ys = points.map(\.km)
-        let count = Double(points.count)
-        let meanX = xs.reduce(0, +) / count
-        let meanY = ys.reduce(0, +) / count
-        let spread = xs.map { ($0 - meanX) * ($0 - meanX) }.reduce(0, +)
-        let slope = zip(xs, ys).map { ($0 - meanX) * ($1 - meanY) }.reduce(0, +) / spread
-        let at = { (x: Double) in meanY + slope * (x - meanX) }
-        return [(first, at(0)), (last, at(last.timeIntervalSince(first)))]
+private extension [Ride] {
+    /// Air temperature over the rides that have one, weighted by distance.
+    var ridingTemperatureC: Double? {
+        let measured = compactMap { ride in ride.temperatureC.map { (celsius: $0, km: ride.distanceKm) } }
+        let measuredKm = measured.map(\.km).reduce(0, +)
+        return measuredKm > 0 ? measured.map { $0.celsius * $0.km }.reduce(0, +) / measuredKm : nil
     }
+}
+
+/// Each charge as a dot at its temperature, with the trend and what each degree is worth in km.
+private struct TemperatureChart: View {
+    let points: [(time: Date, celsius: Double, km: Double)]
+
+    var body: some View {
+        let celsius = points.map(\.celsius)
+        let line = TrendLine(points.map { ($0.celsius, $0.km) })
+        VStack(alignment: .leading, spacing: 8) {
+            Chart {
+                ForEach(points, id: \.time) {
+                    PointMark(x: .value("°C", $0.celsius), y: .value("km", $0.km))
+                        .foregroundStyle(.cyan)
+                }
+                if let line, let coldest = celsius.min(), let warmest = celsius.max() {
+                    ForEach([coldest, warmest], id: \.self) { temperature in
+                        LineMark(x: .value("°C", temperature), y: .value("Trend", line.y(at: temperature)))
+                            .foregroundStyle(.cyan.opacity(0.5))
+                            .lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 4]))
+                    }
+                }
+            }
+            .chartXScale(domain: .automatic(includesZero: false))
+            .chartYScale(domain: .automatic(includesZero: false))
+            .chartXAxisLabel("°C", position: .bottom, alignment: .center)
+            .chartYAxisLabel("km", position: .trailing, alignment: .center)
+            .frame(height: 160)
+            if let line {
+                Text("\(line.slope >= 0 ? "+" : "−")\(number(abs(line.slope))) km for each °C warmer")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+        }
+    }
+}
+
+/// Least squares straight line; nil unless the points spread along x.
+private struct TrendLine {
+    let slope: Double
+    private let meanX: Double
+    private let meanY: Double
+
+    init?(_ points: [(x: Double, y: Double)]) {
+        let count = Double(points.count)
+        let meanX = points.map(\.x).reduce(0, +) / count
+        let meanY = points.map(\.y).reduce(0, +) / count
+        let spread = points.map { ($0.x - meanX) * ($0.x - meanX) }.reduce(0, +)
+        guard spread > 0 else { return nil }
+        slope = points.map { ($0.x - meanX) * ($0.y - meanY) }.reduce(0, +) / spread
+        self.meanX = meanX
+        self.meanY = meanY
+    }
+
+    func y(at x: Double) -> Double { meanY + slope * (x - meanX) }
 }
 
 /// The running total through the period, from where it stood when the period began. Its own view so the live

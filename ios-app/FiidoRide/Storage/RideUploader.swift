@@ -65,7 +65,8 @@ actor RideUploader {
         let body = try RideUpload(
             summary: .init(id: id, start: ride.start, end: ride.end,
                            startOdometerKm: ride.startOdometerKm, endOdometerKm: ride.endOdometerKm,
-                           startBattery: ride.startBattery, endBattery: ride.endBattery, maxSpeedKmh: ride.maxSpeedKmh),
+                           startBattery: ride.startBattery, endBattery: ride.endBattery, maxSpeedKmh: ride.maxSpeedKmh,
+                           temperatureC: ride.temperatureC),
             frames: frames.map { StoredFrame(time: $0.time, register: UInt8($0.register), payload: [UInt8]($0.payload)) },
             fixes: points.map {
                 GPSFix(time: $0.time, latitude: $0.latitude, longitude: $0.longitude, altitude: $0.altitude,

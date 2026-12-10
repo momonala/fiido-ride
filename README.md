@@ -111,7 +111,7 @@ A ride starts when the bike is switched on and ends a couple of minutes after it
 - the route on a map
 - charts of speed (time spent at each speed per assist level, or speed over time), battery (against distance or time) and altitude. Swipe between chart pages, pinch to zoom along the x axis, double-tap to reset.
 
-The Stats segment totals a month, a year or all time; the arrows step back through earlier months or years. It shows distance against the same stretch of the previous period, rides, days and time ridden, speed, climb, charges, range on a full charge, cycles used and the split of time between Eco and Normal. Below that come charts of distance per day or month, km per charge with a trend line (one dot for each charge that used at least 20% of the battery), and the running battery-cycle total from the odometer card.
+The Stats segment totals a month, a year or all time; the arrows step back through earlier months or years. It shows distance against the same stretch of the previous period, rides, days and time ridden, speed, climb, charges, range on a full charge, cycles used and the split of time between Eco and Normal. Below that come charts of distance per day or month, km per charge with a trend line (one dot for each charge that used at least 20% of the battery), the running battery-cycle total from the odometer card and, last, km per charge against the air temperature it was ridden in, with how many km each degree is worth. A charge's temperature is the average over its rides, weighted by distance.
 
 ### Odometer card
 
@@ -125,7 +125,7 @@ The app sticks to the first bike it connects to. Settings → Connection → "Fo
 
 ### Upload
 
-Each ride uploads to Incognita when it closes. In the Rides list, a grey cloud marks a ride still waiting to upload, for example after a ride with no signal, and a green cloud with a check marks one that's on Incognita; the app tries again on every launch and every return to the foreground. A ride without GPS isn't uploaded. `sync/sync.sh` then pulls the uploaded rides into `data/fiido.sqlite` on the Mac. Settings → Data → "Export CSV" shares the phone's rides as CSV files instead.
+Each ride uploads to Incognita when it closes, once its temperature has been looked up, so the upload carries `temperature_c`. If the lookup fails, uploads wait for the next run where it succeeds. In the Rides list, a grey cloud marks a ride still waiting to upload, for example after a ride with no signal, and a green cloud with a check marks one that's on Incognita; the app tries again on every launch and every return to the foreground. A ride without GPS isn't uploaded. `sync/sync.sh` then pulls the uploaded rides into `data/fiido.sqlite` on the Mac. Settings → Data → "Export CSV" shares the phone's rides as CSV files instead.
 
 ## Technical details
 
@@ -236,6 +236,8 @@ Incognita names the file after the ride ID, so re-sending a ride is skipped ther
 ### Weather
 
 The HUD asks [Open-Meteo](https://open-meteo.com) (free, no account or key) for the current temperature, a weather code and this hour's chance of rain. It refreshes periodically while the Live screen is open, and retries more often until the first answer, using the phone's last known position rounded to 2 decimals (about 1 km) before it leaves the phone. Logic and the code-to-icon mapping are `Weather` in FiidoKit.
+
+Each closed ride also gets the air temperature at its start, from Open-Meteo's historical forecast (`TemperatureHistory` in FiidoKit), which reaches back to 2022, so older rides are filled in too. The request sends where the ride started rounded to 1 decimal (about 10 km), or Berlin for a ride without GPS. A ride whose temperature couldn't be fetched is tried again the next time the app comes to the foreground. Rides uploaded before the app looked temperatures up get theirs on Incognita from its `backfill_fiido_temperature` script, which looks them up the same way.
 
 ### Background
 
