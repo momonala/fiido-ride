@@ -5,7 +5,7 @@ An iOS app for the Fiido C21 e-bike. It talks to the bike over Bluetooth, shows 
 The bike's hardware mods (tail light) live in [momonala/fiido-c21](https://github.com/momonala/fiido-c21).
 
 <p>
-  <img src="docs/screenshots/ride-screen.png" width="260" alt="Ride screen" align="top">
+  <img src="docs/screenshots/ride-screen.png" width="260" alt="Live screen" align="top">
   <img src="docs/screenshots/day.png" width="260" alt="A day's rides: summary, route and charts" align="top">
   <img src="docs/screenshots/settings.png" width="260" alt="Settings" align="top">
 </p>
@@ -52,7 +52,7 @@ The phone talks to the bike over Bluetooth, like the official Fiido app. It read
 flowchart LR
     bike["Fiido C21"]
     subgraph phone["iPhone"]
-        hud["Ride screen"]
+        hud["Live screen"]
         auto["Auto-Eco and<br/>auto power"]
         log["Ride log<br/>with GPS"]
     end
@@ -64,7 +64,7 @@ flowchart LR
     incognita -- "sync.sh" --> mac
 ```
 
-### Ride screen
+### Live screen
 
 A handlebar display. The big number is speed in km/h, with the clock above it, the bike's battery % below it (grey when it's the last reading, with the bike off or out of reach) and a short speed trace under that, drawn in the assist mode's colour. Top right, from the top: the Bluetooth link and its signal strength, the phone's battery, the weather (an icon for sun, cloud, rain and so on, the temperature and this hour's chance of rain, as in "6° · 40%"), this ride's distance with today's total ("5 · 15 km"), and the range ("45/71 km": km left until empty, out of the total this charge should give you, km ridden since the charge plus km left). The range row lines up with the bottom of the clock. At the bottom are the assist wheel (Auto, Off, Eco, Normal, Sport, Turbo, Turbo+) and the light. Power is in the top-left corner.
 
@@ -188,7 +188,7 @@ Power on works because the C21 keeps answering Bluetooth while off. The app only
 
 ### Auto power rule
 
-The app reads the link's signal strength (RSSI) every poll; the Ride screen shows it next to the Bluetooth icon. "On/off at" separates near from away. Near home, switching on uses the stricter "On at home at" instead; it can't be set weaker than "On/off at". Switching on needs a few readings in a row at or above the threshold, so one stray strong reading can't trigger it. Settings → Power shows the rule's state.
+The app reads the link's signal strength (RSSI) every poll; the Live screen shows it next to the Bluetooth icon. "On/off at" separates near from away. Near home, switching on uses the stricter "On at home at" instead; it can't be set weaker than "On/off at". Switching on needs a few readings in a row at or above the threshold, so one stray strong reading can't trigger it. Settings → Power shows the rule's state.
 
 | State | Meaning | Next |
 |---|---|---|
@@ -231,7 +231,7 @@ Incognita names the file after the ride ID, so re-sending a ride is skipped ther
 
 ### Weather
 
-The HUD asks [Open-Meteo](https://open-meteo.com) (free, no account or key) for the current temperature, a weather code and this hour's chance of rain. It refreshes periodically while the Ride screen is open, and retries more often until the first answer, using the phone's last known position rounded to 2 decimals (about 1 km) before it leaves the phone. Logic and the code-to-icon mapping are `Weather` in FiidoKit.
+The HUD asks [Open-Meteo](https://open-meteo.com) (free, no account or key) for the current temperature, a weather code and this hour's chance of rain. It refreshes periodically while the Live screen is open, and retries more often until the first answer, using the phone's last known position rounded to 2 decimals (about 1 km) before it leaves the phone. Logic and the code-to-icon mapping are `Weather` in FiidoKit.
 
 ### Background
 

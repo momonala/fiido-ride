@@ -48,7 +48,7 @@ struct RootView: View {
 
     var body: some View {
         TabView {
-            Tab("Ride", systemImage: "gauge.with.dots.needle.67percent") { RideView() }
+            Tab("Live", systemImage: "gauge.with.dots.needle.67percent") { RideView() }
             Tab("Rides", systemImage: "list.bullet.rectangle.portrait") { RidesView() }
             Tab("Settings", systemImage: "gearshape") { SettingsView() }
         }
