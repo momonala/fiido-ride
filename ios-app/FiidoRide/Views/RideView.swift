@@ -114,12 +114,13 @@ private struct HUDView: View {
 /// iOS doesn't publish the corner radius; the top safe-area inset tracks it closely (47 pt against 47.33 pt on an iPhone 13).
 private struct CornerControls: View {
     let screenCornerRadius: CGFloat
-    private static let controlSize: CGFloat = 41
+    private static let anchorSize: CGFloat = 41
+    private static let controlSize: CGFloat = 49
     private static let nudge: CGFloat = 8
     private static let powerNudge: CGFloat = 6
 
     private var inset: CGFloat {
-        let radius = Self.controlSize / 2
+        let radius = Self.anchorSize / 2
         return max(0, screenCornerRadius - (screenCornerRadius - radius) / 2.squareRoot() - radius) + Self.nudge
     }
 

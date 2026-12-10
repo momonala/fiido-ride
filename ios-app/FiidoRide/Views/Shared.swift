@@ -83,7 +83,7 @@ struct PowerButton: View {
                     }
                 }
                 .animation(.snappy, value: on)
-                .font(.system(size: 19, weight: .semibold))
+                .font(.system(size: 23, weight: .semibold))
                 .foregroundStyle(on ? .white : .gray)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(.circle)
