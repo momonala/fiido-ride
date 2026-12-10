@@ -31,6 +31,17 @@ targets:
         type: syncedFolder
     dependencies:
       - package: FiidoKit
+    postBuildScripts:
+      - name: Stamp git commit and build date
+        basedOnDependencyAnalysis: false
+        script: |
+          commit=$(git -C "$SRCROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)
+          git -C "$SRCROOT" diff --quiet HEAD 2>/dev/null || commit="$commit-dirty"
+          plist="$TARGET_BUILD_DIR/$INFOPLIST_PATH"
+          /usr/libexec/PlistBuddy -c "Delete :FiidoGitCommit" "$plist" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :FiidoGitCommit string $commit" "$plist"
+          /usr/libexec/PlistBuddy -c "Delete :FiidoBuildDate" "$plist" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :FiidoBuildDate string $(date -u +%Y-%m-%dT%H:%M:%SZ)" "$plist"
     info:
       path: Info.plist
       properties:
@@ -52,3 +63,4 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.mnalavadi.FiidoRide
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_USER_SCRIPT_SANDBOXING: NO

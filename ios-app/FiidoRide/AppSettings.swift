@@ -6,15 +6,13 @@ import Observation
 @MainActor @Observable
 final class AppSettings {
     private enum Key: String {
-        case autoAssist, thresholdKmh, hysteresisKmh, ridingPollInterval, keepScreenOn, discoveryMode, autoPower, autoPowerNotifications, autoPowerDbm, homeAutoPowerOnDbm, lightsAfterDark, home
+        case autoAssist, thresholdKmh, hysteresisKmh, keepScreenOn, autoPower, autoPowerNotifications, autoPowerDbm, homeAutoPowerOnDbm, lightsAfterDark, home
     }
 
     var autoAssist: Bool { didSet { store(autoAssist, .autoAssist) } }
     var thresholdKmh: Double { didSet { store(thresholdKmh, .thresholdKmh) } }
     var hysteresisKmh: Double { didSet { store(hysteresisKmh, .hysteresisKmh) } }
-    var ridingPollInterval: Double { didSet { store(ridingPollInterval, .ridingPollInterval) } }
     var keepScreenOn: Bool { didSet { store(keepScreenOn, .keepScreenOn) } }
-    var discoveryMode: Bool { didSet { store(discoveryMode, .discoveryMode) } }
     var autoPower: Bool { didSet { store(autoPower, .autoPower) } }
     var autoPowerNotifications: Bool { didSet { store(autoPowerNotifications, .autoPowerNotifications) } }
     var autoPowerDbm: Double {
@@ -62,9 +60,7 @@ final class AppSettings {
         autoAssist = defaults.object(forKey: Key.autoAssist.rawValue) as? Bool ?? true
         thresholdKmh = defaults.object(forKey: Key.thresholdKmh.rawValue) as? Double ?? autoEco.thresholdKmh
         hysteresisKmh = defaults.object(forKey: Key.hysteresisKmh.rawValue) as? Double ?? autoEco.hysteresisKmh
-        ridingPollInterval = defaults.object(forKey: Key.ridingPollInterval.rawValue) as? Double ?? 0.5
         keepScreenOn = defaults.object(forKey: Key.keepScreenOn.rawValue) as? Bool ?? true
-        discoveryMode = defaults.object(forKey: Key.discoveryMode.rawValue) as? Bool ?? true
         autoPower = defaults.object(forKey: Key.autoPower.rawValue) as? Bool ?? false
         autoPowerNotifications = defaults.object(forKey: Key.autoPowerNotifications.rawValue) as? Bool ?? true
         let autoPowerConfig = AutoPowerConfig()

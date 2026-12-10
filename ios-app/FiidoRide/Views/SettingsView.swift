@@ -10,11 +10,7 @@ struct SettingsView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(BikeConnection.self) private var bike
     @Environment(LocationTracker.self) private var location
-    @Environment(\.modelContext) private var context
-    @Query private var rides: [Ride]
-    @State private var confirmingDelete = false
     @State private var confirmingForget = false
-    @State private var failure: String?
 
     var body: some View {
         @Bindable var settings = settings
@@ -22,19 +18,22 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section("Connection") {
-                    LabeledContent("Status", value: bike.link.label)
-                    if let name = bike.bikeName { LabeledContent("Bike", value: name) }
-                    if bike.link == .released {
-                        Button("Connect") { bike.connect() }
-                    } else {
-                        Button("Disconnect", role: .destructive) { bike.release() }
+                    Menu {
+                        if bike.link == .released {
+                            Button("Connect", systemImage: "link") { bike.connect() }
+                        } else {
+                            Button("Disconnect", systemImage: "link.badge.minus", role: .destructive) { bike.release() }
+                        }
+                        if bike.bikeName != nil {
+                            Button("Forget bike", role: .destructive) { confirmingForget = true }
+                                .disabled(bike.isRecording)
+                        }
+                    } label: {
+                        MenuRow(title: "Bike", value: bike.link.label)
                     }
-                    if let name = bike.bikeName {
-                        Button("Forget bike", role: .destructive) { confirmingForget = true }
-                            .disabled(bike.isRecording)
-                            .confirmationDialog("Forget \(name)?", isPresented: $confirmingForget, titleVisibility: .visible) {
-                                Button("Forget bike", role: .destructive) { bike.forget() }
-                            }
+                    .confirmationDialog("Forget \(bike.bikeName ?? "bike")?", isPresented: $confirmingForget,
+                                        titleVisibility: .visible) {
+                        Button("Forget bike", role: .destructive) { bike.forget() }
                     }
                 }
 
@@ -67,13 +66,7 @@ struct SettingsView: View {
                 }
 
                 Section("Bike") {
-                    Picker("Speed limit", selection: speedLimit) {
-                        ForEach(SpeedLimit.allCases, id: \.self) { Text($0.name).tag(Optional($0)) }
-                    }
-                    .disabled(bike.stats == nil)
-                    Toggle("Horn", isOn: flag(\.hornOn, bike.setHorn))
-                        .disabled(bike.stats == nil)
-                    Toggle("Key sound", isOn: flag(\.keySoundOn, bike.setKeySound))
+                    Toggle("Speed Unlock", isOn: speedUnlock)
                         .disabled(bike.stats == nil)
                     Toggle("Light on after dark", isOn: $settings.lightsAfterDark)
                 }
@@ -82,27 +75,17 @@ struct SettingsView: View {
                     Toggle("Keep screen on while riding", isOn: $settings.keepScreenOn)
                 }
 
-                Section("Recording") {
-                    Picker("Poll rate while riding", selection: $settings.ridingPollInterval) {
-                        Text("4 per second").tag(0.25)
-                        Text("2 per second").tag(0.5)
-                        Text("1 per second").tag(1.0)
-                    }
-                    if location.authorization != .authorizedAlways {
+                if location.authorization != .authorizedAlways {
+                    Section("Recording") {
                         Button("Allow location “Always”") {
                             UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
                         }
                     }
-                    Toggle("Discovery mode", isOn: $settings.discoveryMode)
                 }
 
                 Section("Data") {
                     ExportButton()
                         .labelStyle(.titleOnly)
-                    Button("Delete all rides", role: .destructive) { confirmingDelete = true }
-                        .confirmationDialog("Delete all rides?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-                            Button("Delete all rides", role: .destructive, action: deleteAll)
-                        }
                 }
 
                 Section("Odometer") {
@@ -122,11 +105,11 @@ struct SettingsView: View {
                 }
 
                 Section("About") {
-                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "–")
-                    Link("Protocol reference", destination: URL(string: "https://github.com/dzikus/esphome-fiido-bms")!)
+                    LabeledContent("Version", value: [info("CFBundleShortVersionString"), info("FiidoGitCommit"), buildDate]
+                        .compactMap { $0 }.joined(separator: " · "))
+                        .lineLimit(1)
                 }
             }
-            .failureAlert("Delete failed", message: $failure)
             .navigationTitle("Settings")
         }
     }
@@ -139,25 +122,22 @@ struct SettingsView: View {
         }
     }
 
-    private var speedLimit: Binding<SpeedLimit?> {
-        Binding { bike.speedLimit } set: { $0.map(bike.setSpeedLimit) }
+    private var speedUnlock: Binding<Bool> {
+        Binding { bike.speedLimit == SpeedLimit.none } set: { bike.setSpeedLimit($0 ? .none : .legal) }
     }
-
-    private func flag(_ key: KeyPath<Stats, Bool>, _ set: @escaping (Bool) -> Void) -> Binding<Bool> {
-        Binding { bike.stats?[keyPath: key] ?? false } set: { set($0) }
-    }
-
 
     private func version(_ poll: Poll) -> String {
         bike.firmware[poll].map { "HW \($0.hardware) · SW \($0.software)" } ?? "–"
     }
 
-    private func deleteAll() {
-        do {
-            try rides.filter { !$0.isOpen }.forEach(context.deleteRide)
-        } catch {
-            failure = error.localizedDescription
-        }
+    private func info(_ key: String) -> String? {
+        Bundle.main.infoDictionary?[key] as? String
+    }
+
+    private var buildDate: String? {
+        info("FiidoBuildDate")
+            .flatMap { try? Date($0, strategy: .iso8601) }
+            .map { "\($0.formatted(.dateTime.day().month(.abbreviated))) \($0.formatted(date: .omitted, time: .shortened))" }
     }
 
     private func requestNotificationPermission() {
@@ -285,6 +265,29 @@ private struct SplitBar: View {
 }
 
 /// Where auto power never switches the bike on.
+/// A settings row that opens a menu: the title, its current value and the menu chevron.
+private struct MenuRow: View {
+    let title: String
+    let value: String
+    var busy = false
+
+    var body: some View {
+        LabeledContent {
+            if busy {
+                ProgressView()
+            } else {
+                HStack(spacing: 4) {
+                    Text(value)
+                    Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                }
+                .foregroundStyle(.secondary)
+            }
+        } label: {
+            Text(title).foregroundStyle(.primary)
+        }
+    }
+}
+
 private struct HomeRow: View {
     @Environment(AppSettings.self) private var settings
     @Environment(LocationTracker.self) private var location
@@ -305,18 +308,26 @@ private struct HomeRow: View {
             .frame(height: 140)
             .listRowInsets(EdgeInsets())
         }
-        Button {
-            Task { await setHome() }
-        } label: {
-            LabeledContent(settings.home == nil ? "Set home here" : "Move home here") {
-                if locating { ProgressView() }
+        Group {
+            if settings.home == nil {
+                Button {
+                    Task { await setHome() }
+                } label: {
+                    LabeledContent("Set home here") {
+                        if locating { ProgressView() }
+                    }
+                }
+            } else {
+                Menu {
+                    Button("Move home here", systemImage: "location") { Task { await setHome() } }
+                    Button("Clear home", systemImage: "trash", role: .destructive) { settings.home = nil }
+                } label: {
+                    MenuRow(title: "Home", value: "Set", busy: locating)
+                }
             }
         }
         .disabled(locating)
         .failureAlert("Location unavailable", message: $failure)
-        if settings.home != nil {
-            Button("Clear home", role: .destructive) { settings.home = nil }
-        }
     }
 
     private func setHome() async {

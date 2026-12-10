@@ -96,15 +96,6 @@ func hex(_ string: String) -> [UInt8] {
     #expect(Array(stats.powerWriteFrame(on: true)) == hex("46 64 AA 01 27 A1 0F"))
 }
 
-@Test func hornAndKeySoundWritesTouchOnlyTheirBits() throws {
-    let stats = try #require(Stats(payload: Array(c21StatsFrame[5..<58])))
-
-    #expect(stats.hornOn)
-    #expect(stats.keySoundOn)
-    #expect(Array(stats.hornWriteFrame(on: false)) == hex("46 64 AA 01 38 04 B5"))
-    #expect(Array(stats.keySoundWriteFrame(on: false)) == hex("46 64 AA 01 2C 30 95"))
-}
-
 @Test func speedLimitWritesMatchTheTwoPhaseSequence() throws {
     let stats = try #require(Stats(payload: Array(c21StatsFrame[5..<58])))
     #expect(Array(Frame.poll(.speedLimit)) == hex("46 64 55 01 3C 4A"))

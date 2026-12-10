@@ -49,6 +49,7 @@ final class BikeConnection: NSObject {
     private static let txCharacteristic = CBUUID(string: "00010203-0405-0607-0809-0A0B0C0DFFE2")
     private static let bikeKey = "bikeIdentifier"
     private static let batteryKey = "lastBatteryPercent"
+    static let ridingPollInterval: TimeInterval = 1
     private static let idlePollInterval: TimeInterval = 5
     private static let awayPollInterval: TimeInterval = 1
     private static let silenceBeforeReconnect: TimeInterval = 15
@@ -69,7 +70,6 @@ final class BikeConnection: NSObject {
             options: [CBCentralManagerOptionRestoreIdentifierKey: "fiido-ride"]
         )
     }
-
 
     /// The level just picked on the wheel until the bike has had time to confirm it, then the bike's own.
     var displayedLevel: AssistLevel? {
@@ -96,12 +96,6 @@ final class BikeConnection: NSObject {
         send(stats.lightWriteFrame(on: !current))
     }
 
-    func setHorn(_ on: Bool) {
-        guard let stats else { return }
-        send(stats.hornWriteFrame(on: on))
-        refreshSoon()
-    }
-
     var canSwitchPower: Bool {
         guard let stats else { return false }
         return !stats.controllerOn || stats.speedKmh == 0
@@ -116,12 +110,6 @@ final class BikeConnection: NSObject {
         guard let stats, canSwitchPower else { return }
         requestedPower = (on, Date())
         send(stats.powerWriteFrame(on: on))
-        refreshSoon()
-    }
-
-    func setKeySound(_ on: Bool) {
-        guard let stats else { return }
-        send(stats.keySoundWriteFrame(on: on))
         refreshSoon()
     }
 
@@ -256,14 +244,12 @@ final class BikeConnection: NSObject {
                     [Poll.motor, .battery, .controller, .meter, .speedLimit].forEach { self.send(Frame.poll($0)) }
                 }
                 peripheral?.readRSSI()
-                if settings.discoveryMode {
-                    send(Discovery.frame(Discovery.blocks[discoveryIndex % Discovery.blocks.count]))
-                    discoveryIndex += 1
-                }
+                send(Discovery.frame(Discovery.blocks[discoveryIndex % Discovery.blocks.count]))
+                discoveryIndex += 1
                 tick += 1
 
                 let watchingForReturn = settings.autoPower && autoPower.status == .away
-                let interval = riding ? settings.ridingPollInterval
+                let interval = riding ? Self.ridingPollInterval
                     : watchingForReturn ? Self.awayPollInterval : Self.idlePollInterval
                 try? await Task.sleep(for: .seconds(interval))
                 if let session, let peripheral,

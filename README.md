@@ -133,7 +133,7 @@ Each ride uploads to Incognita when it closes, once its temperature has been loo
 
 ### Bluetooth protocol
 
-The bike's BMS speaks the protocol reverse-engineered in [dzikus/esphome-fiido-bms](https://github.com/dzikus/esphome-fiido-bms) (`PROTOCOL.md`), and the C21 matches it. The app writes poll frames (`46 64 55 <len> <register> <xor>`) to characteristic `…FFE2` and reads replies from `…FFE1`. While riding it polls status and pedal energy several times a second (configurable), and motor, battery, controller, display version and speed limit less often. With the bike off it polls slowly, and faster while auto power waits for you to come back.
+The bike's BMS speaks the protocol reverse-engineered in [dzikus/esphome-fiido-bms](https://github.com/dzikus/esphome-fiido-bms) (`PROTOCOL.md`), and the C21 matches it. The app writes poll frames (`46 64 55 <len> <register> <xor>`) to characteristic `…FFE2` and reads replies from `…FFE1`. While riding it polls status and pedal energy once a second, and motor, battery, controller, display version and speed limit less often. With the bike off it polls slowly, and faster while auto power waits for you to come back.
 
 A reply counts as the answer to a known poll only if its length matches that poll, because discovery blocks reuse register numbers (block `0x60` is also the display's version register).
 
@@ -170,8 +170,6 @@ On/off settings are bits inside a register, so the app writes the whole register
 | Assist level | `0x26` | Eco: `46 64 AA 01 26 01 AE` |
 | Power (bit 7) | `0x27` | Off when it reads `A1`: `46 64 AA 01 27 21 8F` |
 | Light (bit 3) | `0x27` | |
-| Horn (bits 2–3) | `0x38` | |
-| Key sound (bit 4) | `0x2C` | |
 | Speed limit | value in `0x3C`, flags `0x2C` bit 7 and `0x27` bit 5 | |
 
 Power on works because the C21 keeps answering Bluetooth while off. The app only sends power off at 0 km/h.
@@ -181,7 +179,7 @@ Power on works because the C21 keeps answering Bluetooth while off. The app only
 - A ride opens when the controller switches on and closes after a grace period with the controller off or the bike silent.
 - Every frame is stored raw in SwiftData along with every GPS fix. Decoding happens on read, so a protocol fix applies to old rides too.
 - A ride whose odometer never moved is deleted on close, frames and GPS included.
-- Discovery mode (on by default, Settings → Recording) also reads one 16-byte block of the register map per poll cycle (`46 64 55 10 <block> <xor>`, blocks `0x00`–`0xF0`), so rides record undocumented registers.
+- Each poll cycle also reads one 16-byte block of the register map per poll cycle (`46 64 55 10 <block> <xor>`, blocks `0x00`–`0xF0`), so rides record undocumented registers.
 - Export writes `telemetry.csv` (one decoded row per status frame), `frames.csv` (raw hex, lossless) and `gps.csv`.
 
 ### Auto-Eco rule

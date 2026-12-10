@@ -3,14 +3,6 @@ import Foundation
 public enum SpeedLimit: CaseIterable, Sendable {
     case walk, legal, none
 
-    public var name: String {
-        switch self {
-        case .walk: "6 km/h"
-        case .legal: "25 km/h"
-        case .none: "No limit"
-        }
-    }
-
     var value: UInt8 {
         switch self {
         case .walk: 6
@@ -41,18 +33,6 @@ public struct SpeedLimitWrite: Sendable {
 }
 
 extension Stats {
-    public var hornOn: Bool { raw[51] & 0x0C == 0 }
-    public var keySoundOn: Bool { raw[39] & 0x10 == 0 }
-
-    public func hornWriteFrame(on: Bool) -> Data {
-        let cleared = raw[51] & ~0x0C
-        return Frame.write(0x38, payload: [on ? cleared : cleared | 0x04])
-    }
-
-    public func keySoundWriteFrame(on: Bool) -> Data {
-        Frame.write(0x2C, payload: [on ? raw[39] & ~0x10 : raw[39] | 0x10])
-    }
-
     public func speedLimitWrite(_ limit: SpeedLimit) -> SpeedLimitWrite {
         let pasOn = raw[39] & 0x80 != 0
         let first = pasOn == limit.flagOn

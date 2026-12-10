@@ -160,12 +160,11 @@ private struct SpeedTrace: View {
     let window: TimeInterval
     let color: Color
     let scrolling: Bool
-    @Environment(AppSettings.self) private var settings
 
     var body: some View {
         TimelineView(.animation(minimumInterval: Self.frameInterval, paused: !scrolling)) { context in
             let newest = points.last?.time ?? context.date
-            let lag = settings.ridingPollInterval * Self.lagInPolls
+            let lag = BikeConnection.ridingPollInterval * Self.lagInPolls
             let end = scrolling ? min(context.date.addingTimeInterval(-lag), newest) : newest
             let start = end.addingTimeInterval(lag - window)
             Chart(points) { point in
