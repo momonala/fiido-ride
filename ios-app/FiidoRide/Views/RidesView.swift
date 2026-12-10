@@ -18,6 +18,8 @@ struct RidesView: View {
                     ForEach(rides) { ride in
                         let single = RideGroup(kind: .rides, rides: [ride])
                         NavigationLink(value: single) { GroupRow(group: single) }
+                            .listRowInsets(.horizontal, Self.rowInset)
+                            .navigationLinkIndicatorVisibility(.hidden)
                             .deleteDisabled(ride.isOpen)
                     }
                     .onDelete { offsets in
@@ -30,16 +32,20 @@ struct RidesView: View {
                 } else {
                     ForEach(RideGroup.grouping(rides.reversed(), by: grouping)) { group in
                         NavigationLink(value: group) { GroupRow(group: group) }
+                            .listRowInsets(.horizontal, Self.rowInset)
+                            .navigationLinkIndicatorVisibility(.hidden)
                     }
                 }
             }
+            .contentMargins(.horizontal, Self.sideMargin, for: .scrollContent)
+            .contentMargins(.top, Self.topMargin, for: .scrollContent)
             .animation(.smooth(duration: 0.25), value: grouping)
             .safeAreaInset(edge: .top) {
                 Picker("Group", selection: $grouping) {
                     ForEach(RideGroup.Kind.allCases) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Self.sideMargin)
                 .padding(.bottom, 8)
             }
             .overlay {
@@ -52,10 +58,15 @@ struct RidesView: View {
             .navigationDestination(for: RideGroup.self) { RideDetailView(group: $0) }
         }
     }
+
+    private static let sideMargin: CGFloat = 12
+    private static let topMargin: CGFloat = 4
+    private static let rowInset: CGFloat = 16
 }
 
 private struct GroupRow: View {
     let group: RideGroup
+    @ScaledMetric(relativeTo: .subheadline) private var figureSize = 13.5
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -70,21 +81,27 @@ private struct GroupRow: View {
                     if waiting || uploaded {
                         Image(systemName: uploaded ? "checkmark.icloud" : "icloud.and.arrow.up")
                             .imageScale(.small)
+                            .scaleEffect(0.9)
                             .foregroundStyle(uploaded ? .green : .secondary)
                             .contentTransition(.symbolEffect(.replace))
                             .animation(.smooth, value: uploaded)
                     }
                 }
             }
-            HStack(spacing: 14) {
-                RowFigure(formatted(group.distanceKm, "km"), icon: "point.topleft.down.to.point.bottomright.curvepath")
-                RowFigure(Duration.seconds(group.duration).formatted(.time(pattern: .hourMinute)), icon: "clock")
-                RowFigure("\(group.batteryUsed)%", icon: "battery.50percent")
+            HStack(spacing: 0) {
+                RowFigure(formatted(group.distanceKm, "km"), icon: "point.topleft.down.to.point.bottomright.curvepath", width: 74)
+                Spacer(minLength: 4)
+                RowFigure(Duration.seconds(group.duration).formatted(.time(pattern: .hourMinute)), icon: "clock", width: 50)
+                Spacer(minLength: 4)
+                RowFigure("\(group.batteryUsed)%", icon: "battery.50percent", width: 58)
+                Spacer(minLength: 4)
+                RowFigure(formatted(group.batteryPerKm.map { 100 / $0 }, "km", digits: 0), icon: "fuelpump.fill", width: 60)
                 if group.kind != .rides {
-                    RowFigure("\(group.rides.count)", icon: "bicycle")
+                    Spacer(minLength: 4)
+                    RowFigure("\(group.rides.count)", icon: "bicycle", width: 34)
                 }
             }
-            .font(.subheadline)
+            .font(.system(size: figureSize))
             .foregroundStyle(.secondary)
             .monospacedDigit()
             .lineLimit(1)
@@ -93,14 +110,16 @@ private struct GroupRow: View {
     }
 }
 
-/// An icon hugging its value, centred on the text.
+/// An icon hugging its value, in a fixed-width column so figures line up from row to row.
 private struct RowFigure: View {
     let value: String
     let icon: String
+    @ScaledMetric private var width: CGFloat
 
-    init(_ value: String, icon: String) {
+    init(_ value: String, icon: String, width: CGFloat) {
         self.value = value
         self.icon = icon
+        _width = ScaledMetric(wrappedValue: width, relativeTo: .subheadline)
     }
 
     var body: some View {
@@ -109,6 +128,7 @@ private struct RowFigure: View {
                 .imageScale(.small)
             Text(value)
         }
+        .frame(width: width, alignment: .leading)
     }
 }
 
