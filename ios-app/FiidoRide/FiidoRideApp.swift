@@ -45,6 +45,7 @@ struct FiidoRideApp: App {
 struct RootView: View {
     let pipeline: ClosedRidePipeline
     @Environment(LocationTracker.self) private var location
+    @Environment(BikeConnection.self) private var bike
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -56,6 +57,12 @@ struct RootView: View {
         .tabBarMinimizeBehavior(.onScrollDown)
         .listSectionSpacing(4)
         .environment(\.defaultMinListRowHeight, 0)
+        .alert("Not your bike", isPresented: .constant(bike.guest == .asking)) {
+            Button("Ride without recording") { bike.rideAsGuest() }
+            Button("This is my bike") { bike.makeMine() }
+        } message: {
+            Text("\(bike.bikeName ?? "This bike") isn't the bike saved as yours. Rides on it aren't recorded or uploaded.")
+        }
         .task { location.requestAuthorization() }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { pipeline.start() }

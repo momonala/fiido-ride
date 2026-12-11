@@ -544,7 +544,7 @@ private struct CycleSection: View {
     }
 
     private var points: [CycleEstimate.Point]? {
-        let current = bike.stats.map { (odometerKm: $0.totalKm, time: Date.now) }
+        let current = bike.myOdometerKm.map { (odometerKm: $0, time: Date.now) }
         guard let timeline = rides.cycleEstimate(current: current)?.timeline else { return nil }
         let inside = timeline.filter { period.contains($0.time) }
         guard let start = period.interval?.start, let before = timeline.last(where: { $0.time < start }) else { return inside }

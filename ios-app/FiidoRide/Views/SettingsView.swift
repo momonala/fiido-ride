@@ -10,7 +10,6 @@ struct SettingsView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(BikeConnection.self) private var bike
     @Environment(LocationTracker.self) private var location
-    @State private var confirmingForget = false
 
     var body: some View {
         @Bindable var settings = settings
@@ -25,15 +24,11 @@ struct SettingsView: View {
                             Button("Disconnect", systemImage: "link.badge.minus", role: .destructive) { bike.release() }
                         }
                         if bike.bikeName != nil {
-                            Button("Forget bike", role: .destructive) { confirmingForget = true }
+                            Button("Switch bike", systemImage: "arrow.left.arrow.right") { bike.switchBike() }
                                 .disabled(bike.isRecording)
                         }
                     } label: {
                         MenuRow(title: "Bike", value: bike.link.label)
-                    }
-                    .confirmationDialog("Forget \(bike.bikeName ?? "bike")?", isPresented: $confirmingForget,
-                                        titleVisibility: .visible) {
-                        Button("Forget bike", role: .destructive) { bike.forget() }
                     }
                 }
 
@@ -89,7 +84,7 @@ struct SettingsView: View {
                 }
 
                 Section("Odometer") {
-                    OdometerCard(liveKm: bike.stats?.totalKm)
+                    OdometerCard(liveKm: bike.myOdometerKm)
                 }
 
                 Section("Hardware") {
