@@ -89,7 +89,7 @@ struct SettingsView: View {
                 }
 
                 Section("Odometer") {
-                    OdometerCard(displayKm: bike.stats?.totalKm)
+                    OdometerCard(liveKm: bike.stats?.totalKm)
                 }
 
                 Section("Hardware") {
@@ -149,9 +149,11 @@ struct SettingsView: View {
 private struct OdometerCard: View {
     @Environment(AppSettings.self) private var settings
     @Query(filter: #Predicate<Ride> { !$0.isOpen }, sort: \Ride.start) private var closedRides: [Ride]
-    let displayKm: Double?
+    @Query(Self.newestRide) private var latestRide: [Ride]
+    let liveKm: Double?
 
     var body: some View {
+        let displayKm = reading?.odometerKm
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 0) {
@@ -182,8 +184,20 @@ private struct OdometerCard: View {
         .padding(.vertical, 6)
     }
 
+    /// Live while connected, else where the latest ride left the display.
+    private var reading: (odometerKm: Double, time: Date)? {
+        if let liveKm { return (liveKm, .now) }
+        return latestRide.first.map { ($0.endOdometerKm, $0.end) }
+    }
+
+    private static var newestRide: FetchDescriptor<Ride> {
+        var descriptor = FetchDescriptor<Ride>(sortBy: [SortDescriptor(\.start, order: .reverse)])
+        descriptor.fetchLimit = 1
+        return descriptor
+    }
+
     private var estimate: CycleEstimate? {
-        closedRides.cycleEstimate(current: displayKm.map { ($0, .now) })
+        closedRides.cycleEstimate(current: reading)
     }
 
     private var note: String {
