@@ -290,6 +290,30 @@ struct SectionLabel: View {
     }
 }
 
+/// A list section titled inside its card.
+struct CardSection<Content: View>: View {
+    let title: String
+    let icon: String
+    @ViewBuilder let content: Content
+
+    init(_ title: String, icon: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.icon = icon
+        self.content = content()
+    }
+
+    var body: some View {
+        Section {
+            Label(title, systemImage: icon)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .listRowInsets(.bottom, 0)
+                .listRowSeparator(.hidden)
+            content
+        }
+    }
+}
+
 /// Solid up to the battery left at the end, faded over what was used.
 private struct BatteryBar: View {
     let start: Int
@@ -541,7 +565,7 @@ struct RideDetailView: View {
                 }
             }
             if !samples.isEmpty {
-                Section {
+                CardSection("Speed", icon: "speedometer") {
                     TabView {
                         SpeedDensity(points: speedDensity, thresholdKmh: settings.thresholdKmh)
                             .padding(.top, Self.chartTopRoom)
@@ -554,10 +578,8 @@ struct RideDetailView: View {
                     .indexViewStyle(.page(backgroundDisplayMode: .never))
                     .listRowInsets(Self.pagedChartInsets)
                     .frame(height: 200 + Self.chartTopRoom + Self.pageDotsHeight)
-                } header: {
-                    Label("Speed", systemImage: "speedometer")
                 }
-                Section {
+                CardSection("Battery", icon: "battery.100percent") {
                     TabView {
                         BatteryChart(samples: samples, byDistance: true)
                             .padding(.top, Self.chartTopRoom)
@@ -570,11 +592,9 @@ struct RideDetailView: View {
                     .indexViewStyle(.page(backgroundDisplayMode: .never))
                     .listRowInsets(Self.pagedChartInsets)
                     .frame(height: 180 + Self.chartTopRoom + Self.pageDotsHeight)
-                } header: {
-                    Label("Battery", systemImage: "battery.100percent")
                 }
                 if !altitudes.isEmpty {
-                    Section {
+                    CardSection("Altitude", icon: "mountain.2") {
                         Chart(altitudes) {
                             LineMark(x: .value("Time", $0.time), y: .value("m", $0.meters),
                                      series: .value("Ride", $0.rideID.uuidString))
@@ -586,9 +606,7 @@ struct RideDetailView: View {
                         .pinchZoom(xLength: timeSpan(altitudes.map(\.time)))
                         .frame(height: 160)
                         .padding(.top, Self.chartTopRoom)
-                    } header: {
-                    Label("Altitude", systemImage: "mountain.2")
-                }
+                    }
                 }
             }
         }

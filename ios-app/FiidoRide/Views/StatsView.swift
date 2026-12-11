@@ -34,21 +34,17 @@ struct StatsView: View {
                     }
                 }
                 PeriodMap(recorded: routes, rebuilt: rebuiltTracks) { showsMap = true }
-                Section {
+                CardSection("Distance", icon: "point.topleft.down.to.point.bottomright.curvepath") {
                     DistanceChart(period: period, rides: current, rebuilt: currentRebuilt)
                         .frame(height: 160)
                         .padding(.top, 8)
-                } header: {
-                    Label("Distance", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
                 }
                 let range = charges(in: period).compactMap(ChargeRange.init).sorted { $0.time < $1.time }
                 if range.count > 1 {
-                    Section {
+                    CardSection("Km per charge", icon: "fuelpump.fill") {
                         RangeChart(points: range)
                             .frame(height: 160)
                             .padding(.top, 8)
-                    } header: {
-                        Label("Km per charge", systemImage: "fuelpump.fill")
                     }
                 }
                 CycleSection(rides: rides, period: period)
@@ -56,11 +52,9 @@ struct StatsView: View {
                     charge.temperatureC.map { (time: charge.time, celsius: $0, km: charge.km) }
                 }
                 if byTemperature.count > 1 {
-                    Section {
+                    CardSection("Km per charge by temperature", icon: "thermometer.medium") {
                         TemperatureChart(points: byTemperature)
                             .padding(.top, 8)
-                    } header: {
-                        Label("Km per charge by temperature", systemImage: "thermometer.medium")
                     }
                 }
             }
@@ -541,12 +535,10 @@ private struct CycleSection: View {
 
     var body: some View {
         if let points, points.count > 1 {
-            Section {
+            CardSection("Battery cycles", icon: "arrow.triangle.2.circlepath") {
                 CycleChart(points: points)
                     .frame(height: 160)
                     .padding(.top, 8)
-            } header: {
-                Label("Battery cycles", systemImage: "arrow.triangle.2.circlepath")
             }
         }
     }

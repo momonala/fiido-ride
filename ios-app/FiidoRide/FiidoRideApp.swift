@@ -54,6 +54,8 @@ struct RootView: View {
             Tab("Settings", systemImage: "gearshape") { SettingsView() }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        .listSectionSpacing(4)
+        .environment(\.defaultMinListRowHeight, 0)
         .task { location.requestAuthorization() }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { pipeline.start() }
