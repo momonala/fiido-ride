@@ -89,7 +89,17 @@ struct RideGroup: Identifiable, Hashable {
     var maxSpeedKmh: Double { rides.map(\.maxSpeedKmh).max() ?? 0 }
     var startBattery: Int { rides[0].startBattery }
     var endBattery: Int { rides[rides.count - 1].endBattery }
-    var batteryUsed: Int { rides.map(\.batteryUsed).reduce(0, +) }
+    /// From the first start to the last end of each stretch between charges.
+    var batteryUsed: Int {
+        var used = 0
+        var stretchStart = startBattery
+        for (previous, ride) in zip(rides, rides.dropFirst()) where Self.isCharge(from: previous.endBattery, to: ride.startBattery) {
+            used += max(0, stretchStart - previous.endBattery)
+            stretchStart = ride.startBattery
+        }
+        return used + max(0, stretchStart - endBattery)
+    }
+
     var batteryPerKm: Double? { Ride.batteryPerKm(used: batteryUsed, distanceKm: distanceKm) }
 
     /// `charges` newest first.
