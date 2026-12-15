@@ -262,7 +262,7 @@ private struct BatterySummary: View {
     let charges: [RideGroup]
 
     var body: some View {
-        let batteryUsed = rides.map(\.batteryUsed).reduce(0, +)
+        let batteryUsed = RideGroup.grouping(rides, by: .charges).map(\.batteryUsed).reduce(0, +)
         let perKm = Ride.batteryPerKm(used: batteryUsed, distanceKm: rides.map(\.distanceKm).reduce(0, +))
         let levels = [AssistLevel.eco, .normal].compactMap { level -> (level: AssistLevel, seconds: Double)? in
             let seconds = rides.compactMap { $0.secondsInLevel[level] }.reduce(0, +)
