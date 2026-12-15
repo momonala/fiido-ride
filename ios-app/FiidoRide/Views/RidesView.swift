@@ -450,25 +450,19 @@ private extension View {
     func pinchZoom(xLength: Double) -> some View { modifier(PinchZoom(xLength: xLength)) }
 }
 
-/// Battery % against time, or against distance from the start of the group.
+/// Battery % against distance from the start of the group.
 private struct BatteryChart: View {
     let samples: [RideSample]
-    let byDistance: Bool
 
     var body: some View {
         Chart(samples) { sample in
-            if byDistance {
-                LineMark(x: .value("km", sample.distanceKm), y: .value("%", sample.battery),
-                         series: .value("Ride", sample.rideID.uuidString))
-            } else {
-                LineMark(x: .value("Time", sample.time), y: .value("%", sample.battery),
-                         series: .value("Ride", sample.rideID.uuidString))
-            }
+            LineMark(x: .value("km", sample.distanceKm), y: .value("%", sample.battery),
+                     series: .value("Ride", sample.rideID.uuidString))
         }
         .chartYScale(domain: 0...100)
-        .chartXAxisLabel(byDistance ? "km" : "Time", position: .bottom, alignment: .center)
+        .chartXAxisLabel("km", position: .bottom, alignment: .center)
         .chartYAxisLabel("%", position: .trailing, alignment: .center)
-        .pinchZoom(xLength: byDistance ? (samples.map(\.distanceKm).max() ?? 0) : timeSpan(samples.map(\.time)))
+        .pinchZoom(xLength: samples.map(\.distanceKm).max() ?? 0)
     }
 }
 
@@ -522,6 +516,8 @@ private struct DensityPoint: Identifiable {
 private struct AltitudeSample: Identifiable {
     let rideID: UUID
     let time: Date
+    /// From the start of the first ride in the group.
+    let distanceKm: Double
     let meters: Double
     var id: Date { time }
 }
@@ -580,30 +576,21 @@ struct RideDetailView: View {
                     .frame(height: 200 + Self.chartTopRoom + Self.pageDotsHeight)
                 }
                 CardSection("Battery", icon: "battery.100percent") {
-                    TabView {
-                        BatteryChart(samples: samples, byDistance: true)
-                            .padding(.top, Self.chartTopRoom)
-                            .padding(.bottom, Self.pageDotsHeight)
-                        BatteryChart(samples: samples, byDistance: false)
-                            .padding(.top, Self.chartTopRoom)
-                            .padding(.bottom, Self.pageDotsHeight)
-                    }
-                    .tabViewStyle(.page(indexDisplayMode: .always))
-                    .indexViewStyle(.page(backgroundDisplayMode: .never))
-                    .listRowInsets(Self.pagedChartInsets)
-                    .frame(height: 180 + Self.chartTopRoom + Self.pageDotsHeight)
+                    BatteryChart(samples: samples)
+                        .frame(height: 180)
+                        .padding(.top, Self.chartTopRoom)
                 }
                 if !altitudes.isEmpty {
                     CardSection("Altitude", icon: "mountain.2") {
                         Chart(altitudes) {
-                            LineMark(x: .value("Time", $0.time), y: .value("m", $0.meters),
+                            LineMark(x: .value("km", $0.distanceKm), y: .value("m", $0.meters),
                                      series: .value("Ride", $0.rideID.uuidString))
                                 .foregroundStyle(.brown)
                         }
                         .chartYScale(domain: .automatic(includesZero: false))
-                        .chartXAxisLabel("Time", position: .bottom, alignment: .center)
+                        .chartXAxisLabel("km", position: .bottom, alignment: .center)
                         .chartYAxisLabel("m", position: .trailing, alignment: .center)
-                        .pinchZoom(xLength: timeSpan(altitudes.map(\.time)))
+                        .pinchZoom(xLength: altitudes.map(\.distanceKm).max() ?? 0)
                         .frame(height: 160)
                         .padding(.top, Self.chartTopRoom)
                     }
@@ -675,6 +662,7 @@ struct RideDetailView: View {
                 secondsAtSpeed[stretch.level, default: [:]][stretch.speedKmh, default: 0] += stretch.seconds
             }
             all += rideSamples
+            let rideStartKm = coveredKm
             coveredKm += ride.distanceKm
 
             let points = (try? context.fetch(FetchDescriptor<LocationPoint>(
@@ -687,7 +675,10 @@ struct RideDetailView: View {
             if accurate.count > 1 {
                 let elevation = Elevation(altitudes: accurate.map(\.altitude))
                 elevations.append(elevation)
-                altitudes += zip(accurate, elevation.smoothed).map { AltitudeSample(rideID: id, time: $0.time, meters: $1) }
+                let trackKm = points.trackKm(scaledTo: ride.distanceKm)
+                altitudes += zip(accurate, elevation.smoothed).map { point, meters in
+                    AltitudeSample(rideID: id, time: point.time, distanceKm: rideStartKm + (trackKm[point.time] ?? 0), meters: meters)
+                }
             }
         }
 
@@ -706,5 +697,19 @@ struct RideDetailView: View {
         self.elevations = elevations
         let altitudeStep = max(1, altitudes.count / maxPoints)
         self.altitudes = stride(from: 0, to: altitudes.count, by: altitudeStep).map { altitudes[$0] }
+    }
+}
+
+private extension [LocationPoint] {
+    /// Each fix's distance along the track from the first fix, stretched so the whole track measures `totalKm`.
+    func trackKm(scaledTo totalKm: Double) -> [Date: Double] {
+        var along = [0.0]
+        for (previous, point) in zip(self, dropFirst()) {
+            let step = CLLocation(latitude: previous.latitude, longitude: previous.longitude)
+                .distance(from: CLLocation(latitude: point.latitude, longitude: point.longitude))
+            along.append(along[along.count - 1] + step / 1000)
+        }
+        let scale = (along.last ?? 0) > 0 ? totalKm / along[along.count - 1] : 0
+        return Dictionary(zip(map(\.time), along.map { $0 * scale }), uniquingKeysWith: { first, _ in first })
     }
 }
