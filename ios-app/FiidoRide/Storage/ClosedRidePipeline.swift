@@ -16,22 +16,6 @@ actor RideSummarizer {
         if modelContext.hasChanges { try modelContext.save() }
     }
 
-    /// Rides from before `verticalAccuracy` was recorded: marks their cold-start altitudes invalid, then has those rides
-    /// summarized again so their climb leaves them out.
-    func repairUnsettledStartAltitudes() throws {
-        for ride in try modelContext.fetch(FetchDescriptor<Ride>(predicate: #Predicate { !$0.isOpen })) {
-            let id = ride.id
-            let points = try modelContext.fetch(FetchDescriptor<LocationPoint>(
-                predicate: #Predicate { $0.rideID == id && $0.verticalAccuracy == nil }, sortBy: [SortDescriptor(\.time)]
-            )).accurate
-            let unsettled = Elevation.unsettledStartCount(points.map { (time: $0.time, altitude: $0.altitude) })
-            guard unsettled > 0 else { continue }
-            points.prefix(unsettled).forEach { $0.verticalAccuracy = -1 }
-            ride.levelSeconds = nil
-        }
-        if modelContext.hasChanges { try modelContext.save() }
-    }
-
     /// Each closed ride's temperature at its start, with one request per place the rides started from.
     func fillTemperatures() async throws {
         let rides = try modelContext.fetch(FetchDescriptor<Ride>(
@@ -98,7 +82,6 @@ final class ClosedRidePipeline {
     private var again = false
     private var backgroundTask = UIBackgroundTaskIdentifier.invalid
     private static let log = Logger(subsystem: "org.mnalavadi.FiidoRide", category: "ClosedRidePipeline")
-    private static let startAltitudesRepairedKey = "startAltitudesRepaired"
 
     init(container: ModelContainer, uploads: RideUploads?) {
         self.container = container
@@ -119,14 +102,6 @@ final class ClosedRidePipeline {
             repeat {
                 again = false
                 let summarizer = await Task.detached { [container] in RideSummarizer(modelContainer: container) }.value
-                if !UserDefaults.standard.bool(forKey: Self.startAltitudesRepairedKey) {
-                    do {
-                        try await summarizer.repairUnsettledStartAltitudes()
-                        UserDefaults.standard.set(true, forKey: Self.startAltitudesRepairedKey)
-                    } catch {
-                        Self.log.error("Repairing start altitudes failed: \(error.localizedDescription)")
-                    }
-                }
                 do {
                     try await summarizer.summarizeClosedRides()
                 } catch {

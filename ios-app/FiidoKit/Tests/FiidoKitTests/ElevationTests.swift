@@ -1,4 +1,3 @@
-import Foundation
 import Testing
 @testable import FiidoKit
 
@@ -19,20 +18,4 @@ import Testing
 
     #expect(abs(elevation.climbMeters - 20) < 2)
     #expect(abs(elevation.descentMeters - 20) < 2)
-}
-
-@Test func coldStartAltitudeSlidingIntoPlaceIsUnsettled() {
-    let start = Date(timeIntervalSince1970: 0)
-    let sliding = (0..<60).map { 77 - Double($0) * 0.5 }
-    let settled = (0..<240).map { _ in 47.0 }
-    let fixes = (sliding + settled).enumerated().map { (time: start + Double($0.offset), altitude: $0.element) }
-
-    #expect(Elevation.unsettledStartCount(fixes) == 40, "77 m falling 0.5 m a second is within 10 m of 47 at fix 40")
-}
-
-@Test func rideThatStartsSettledKeepsEveryFix() {
-    let start = Date(timeIntervalSince1970: 0)
-    let fixes = (0..<300).map { (time: start + Double($0), altitude: 40 + Double($0) * 0.05) }
-
-    #expect(Elevation.unsettledStartCount(fixes) == 0)
 }
