@@ -40,3 +40,19 @@ public struct Elevation: Equatable, Sendable {
     private static let smoothingWindow = 15
     private static let deadbandMeters = 3.0
 }
+
+extension Elevation {
+    /// How many fixes at the start are still settling. After a cold start GPS altitude can sit tens of metres off and
+    /// slide into place over a minute or two, while its horizontal accuracy already looks fine. Judged against where
+    /// the altitude sits 2 to 4 minutes in. `fixes` in time order.
+    public static func unsettledStartCount(_ fixes: [(time: Date, altitude: Double)]) -> Int {
+        guard let start = fixes.first?.time else { return 0 }
+        let settled = fixes.filter { settledWindow.contains($0.time.timeIntervalSince(start)) }.map(\.altitude).sorted()
+        guard !settled.isEmpty else { return 0 }
+        let median = settled[settled.count / 2]
+        return fixes.firstIndex { abs($0.altitude - median) <= settledToleranceMeters } ?? fixes.count
+    }
+
+    private static let settledWindow: ClosedRange<TimeInterval> = 120...240
+    private static let settledToleranceMeters = 10.0
+}

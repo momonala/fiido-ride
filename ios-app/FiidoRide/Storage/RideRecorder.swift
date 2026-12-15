@@ -94,7 +94,8 @@ final class RideRecorder {
             altitude: fix.altitude,
             speedKmh: max(0, fix.speed) * 3.6,
             course: fix.course,
-            horizontalAccuracy: fix.horizontalAccuracy
+            horizontalAccuracy: fix.horizontalAccuracy,
+            verticalAccuracy: fix.verticalAccuracy
         ))
         saveEvery(50)
     }

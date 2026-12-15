@@ -170,9 +170,11 @@ final class LocationPoint {
     var speedKmh: Double
     var course: Double
     var horizontalAccuracy: Double
+    /// Nil on fixes recorded before 0.7.4. Negative when the altitude is invalid.
+    var verticalAccuracy: Double?
 
     init(rideID: UUID, time: Date, latitude: Double, longitude: Double, altitude: Double,
-         speedKmh: Double, course: Double, horizontalAccuracy: Double) {
+         speedKmh: Double, course: Double, horizontalAccuracy: Double, verticalAccuracy: Double) {
         self.rideID = rideID
         self.time = time
         self.latitude = latitude
@@ -181,6 +183,7 @@ final class LocationPoint {
         self.speedKmh = speedKmh
         self.course = course
         self.horizontalAccuracy = horizontalAccuracy
+        self.verticalAccuracy = verticalAccuracy
     }
 }
 

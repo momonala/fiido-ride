@@ -27,7 +27,8 @@ actor Exporter {
             let stored = rideFrames.map { StoredFrame(time: $0.time, register: UInt8($0.register), payload: [UInt8]($0.payload)) }
             let fixes = points.map {
                 GPSFix(time: $0.time, latitude: $0.latitude, longitude: $0.longitude, altitude: $0.altitude,
-                       speedKmh: $0.speedKmh, course: $0.course, horizontalAccuracy: $0.horizontalAccuracy)
+                       speedKmh: $0.speedKmh, course: $0.course, horizontalAccuracy: $0.horizontalAccuracy,
+                       verticalAccuracy: $0.verticalAccuracy)
             }
             frames += stored.map { Self.line(id, $0.time, $0.values) }
             gps += fixes.map { Self.line(id, $0.time, $0.values) }

@@ -10,7 +10,7 @@ private let upload = RideUpload(
                    startBattery: 81, endBattery: 66, maxSpeedKmh: 26.4, temperatureC: 1.5),
     frames: [StoredFrame(time: start, register: 0x02, payload: [0x0A, 0x1B, 0xFF, 0x00])],
     fixes: [GPSFix(time: start + 0.75, latitude: 52.52, longitude: 13.405, altitude: 41.2,
-                   speedKmh: 18.288, course: 92, horizontalAccuracy: 4.7)]
+                   speedKmh: 18.288, course: 92, horizontalAccuracy: 4.7, verticalAccuracy: 3.2)]
 )
 
 private func json(_ data: Data) throws -> [String: Any] {
@@ -39,7 +39,7 @@ private func sameMillisecond(_ a: Date, _ b: Date) -> Bool { abs(a.timeIntervalS
     #expect(sameMillisecond(fix.time, start + 0.75), "fiido_time keeps the milliseconds the Overland timestamp drops")
     #expect(fix.latitude == 52.52 && fix.longitude == 13.405)
     #expect(abs(fix.speedKmh - 18.288) < 1e-9)
-    #expect(fix.altitude == 41.2 && fix.course == 92 && fix.horizontalAccuracy == 4.7)
+    #expect(fix.altitude == 41.2 && fix.course == 92 && fix.horizontalAccuracy == 4.7 && fix.verticalAccuracy == 3.2)
 }
 
 @Test func locationsAreWhatIncognitaParses() throws {
@@ -58,7 +58,8 @@ private func sameMillisecond(_ a: Date, _ b: Date) -> Bool { abs(a.timeIntervalS
 @Test func wholeSecondTimestampAgreesWithTheMillisecondTime() throws {
     let justUnder = Date(timeIntervalSince1970: 1_765_179_675 - 1e-7)
     let single = RideUpload(summary: upload.summary, frames: [], fixes: [
-        GPSFix(time: justUnder, latitude: 52.52, longitude: 13.405, altitude: 0, speedKmh: 0, course: 0, horizontalAccuracy: 5),
+        GPSFix(time: justUnder, latitude: 52.52, longitude: 13.405, altitude: 0, speedKmh: 0, course: 0, horizontalAccuracy: 5,
+                verticalAccuracy: nil),
     ])
     let locations = try #require(try json(single.encoded(appVersion: "0.6.0"))["locations"] as? [[String: Any]])
     let properties = try #require(locations.first?["properties"] as? [String: Any])

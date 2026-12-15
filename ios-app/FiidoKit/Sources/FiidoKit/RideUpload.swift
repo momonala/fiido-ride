@@ -132,6 +132,7 @@ private struct Feature: Codable {
         let speed: Double
         let course: Double
         let horizontalAccuracy: Double
+        let verticalAccuracy: Double?
         let motion: [String]
         let fiidoRideId: UUID
     }
@@ -149,6 +150,7 @@ private struct Feature: Codable {
             speed: fix.speedKmh / 3.6,
             course: fix.course,
             horizontalAccuracy: fix.horizontalAccuracy,
+            verticalAccuracy: fix.verticalAccuracy,
             motion: ["cycling"],
             fiidoRideId: rideID
         )
@@ -157,7 +159,7 @@ private struct Feature: Codable {
     var fix: GPSFix {
         GPSFix(time: properties.fiidoTime, latitude: geometry.coordinates[1], longitude: geometry.coordinates[0],
                altitude: properties.altitude, speedKmh: properties.speed * 3.6, course: properties.course,
-               horizontalAccuracy: properties.horizontalAccuracy)
+               horizontalAccuracy: properties.horizontalAccuracy, verticalAccuracy: properties.verticalAccuracy)
     }
 }
 

@@ -70,7 +70,8 @@ actor RideUploader {
             frames: frames.map { StoredFrame(time: $0.time, register: UInt8($0.register), payload: [UInt8]($0.payload)) },
             fixes: points.map {
                 GPSFix(time: $0.time, latitude: $0.latitude, longitude: $0.longitude, altitude: $0.altitude,
-                       speedKmh: $0.speedKmh, course: $0.course, horizontalAccuracy: $0.horizontalAccuracy)
+                       speedKmh: $0.speedKmh, course: $0.course, horizontalAccuracy: $0.horizontalAccuracy,
+                       verticalAccuracy: $0.verticalAccuracy)
             }
         ).encoded(appVersion: Self.appVersion)
 

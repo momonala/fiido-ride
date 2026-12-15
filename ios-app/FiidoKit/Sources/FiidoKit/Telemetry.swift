@@ -36,9 +36,11 @@ public struct GPSFix: Sendable {
     public let speedKmh: Double
     public let course: Double
     public let horizontalAccuracy: Double
+    /// Nil on fixes recorded before 0.7.4. Negative when the altitude is invalid.
+    public let verticalAccuracy: Double?
 
     public init(time: Date, latitude: Double, longitude: Double, altitude: Double, speedKmh: Double,
-                course: Double, horizontalAccuracy: Double) {
+                course: Double, horizontalAccuracy: Double, verticalAccuracy: Double?) {
         self.time = time
         self.latitude = latitude
         self.longitude = longitude
@@ -46,12 +48,13 @@ public struct GPSFix: Sendable {
         self.speedKmh = speedKmh
         self.course = course
         self.horizontalAccuracy = horizontalAccuracy
+        self.verticalAccuracy = verticalAccuracy
     }
 
-    public static let columns = ["latitude", "longitude", "altitude_m", "speed_kmh", "course_deg", "horizontal_accuracy_m"]
+    public static let columns = ["latitude", "longitude", "altitude_m", "speed_kmh", "course_deg", "horizontal_accuracy_m", "vertical_accuracy_m"]
 
     public var values: [ExportValue?] {
-        [.double(latitude), .double(longitude), .double(altitude), .double(speedKmh), .double(course), .double(horizontalAccuracy)]
+        [.double(latitude), .double(longitude), .double(altitude), .double(speedKmh), .double(course), .double(horizontalAccuracy), verticalAccuracy.map { .double($0) }]
     }
 }
 
