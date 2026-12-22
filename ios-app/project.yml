@@ -1,4 +1,4 @@
-name: FiidoRide
+name: FiidoRideMo
 options:
   bundleIdPrefix: org.mnalavadi
   deploymentTarget:
@@ -23,11 +23,11 @@ settings:
     TARGETED_DEVICE_FAMILY: "1"
 
 targets:
-  FiidoRide:
+  FiidoRideMo:
     type: application
     platform: iOS
     sources:
-      - path: FiidoRide
+      - path: FiidoRideMo
         type: syncedFolder
     dependencies:
       - package: FiidoKit

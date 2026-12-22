@@ -15,7 +15,7 @@ DATA = REPO / "data"
 TRACE_POINTS = DATA / "imputation" / "trace.csv.gz"
 SETTINGS = DATA / "imputation" / "settings.json"
 BIKE_CONFIG = REPO / "ios-app" / "Local.xcconfig"
-APP_BUNDLE_FILE = REPO / "ios-app" / "FiidoRide" / "RebuiltRides.json"
+APP_BUNDLE_FILE = REPO / "ios-app" / "FiidoRideMo" / "RebuiltRides.json"
 
 
 @dataclass(frozen=True)

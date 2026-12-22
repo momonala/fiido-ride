@@ -2,12 +2,12 @@
 .env
 data/
 build/
-ios-app/FiidoRide.xcodeproj/
+ios-app/FiidoRideMo.xcodeproj/
 ios-app/Info.plist
 ios-app/Local.xcconfig
 ios-app/TASKS.md
 ios-app/FiidoKit/.build/
 ios-app/FiidoKit/.swiftpm/
 ios-app/design/fiido-c21.png
-ios-app/FiidoRide/RebuiltRides.json
+ios-app/FiidoRideMo/RebuiltRides.json
 __pycache__/

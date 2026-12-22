@@ -9,7 +9,7 @@ actor Exporter {
     func export() throws -> [URL] {
         let rides = try modelContext.fetch(FetchDescriptor<Ride>(sortBy: [SortDescriptor(\.start)]))
 
-        let folder = FileManager.default.temporaryDirectory.appending(path: "FiidoRide-export")
+        let folder = FileManager.default.temporaryDirectory.appending(path: "FiidoRideMo-export")
         try? FileManager.default.removeItem(at: folder)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 

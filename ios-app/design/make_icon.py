@@ -4,7 +4,7 @@
 # ///
 """Render the app icon from the bike photo: the bike in its own colours on a light background.
 
-    uv run design/make_icon.py design/fiido-c21.png FiidoRide/Assets.xcassets/AppIcon.appiconset/icon-1024.png
+    uv run design/make_icon.py design/fiido-c21.png FiidoRideMo/Assets.xcassets/AppIcon.appiconset/icon-1024.png
 """
 
 import sys
