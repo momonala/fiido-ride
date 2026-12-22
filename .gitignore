@@ -4,6 +4,7 @@ data/
 build/
 ios-app/FiidoRideMo.xcodeproj/
 ios-app/Info.plist
+ios-app/Widgets-Info.plist
 ios-app/Local.xcconfig
 ios-app/TASKS.md
 ios-app/FiidoKit/.build/

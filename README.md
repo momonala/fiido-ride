@@ -291,6 +291,7 @@ Tests: `uv run pytest`.
 │   │   │                        rules, sun position, elevation and speed-density maths
 │   │   ├── Sources/FiidoConvert/  fiido-convert: pulled ride files → SQLite
 │   │   └── Tests/FiidoKitTests/ tests against a real C21 capture
+│   ├── FiidoRideMoWidgets/      lock screen widget: a bike icon that opens the app
 │   └── FiidoRideMo/             the app
 │       ├── Bike/                CoreBluetooth connection and poll loop, location tracker
 │       ├── Storage/             SwiftData models, day/charge grouping, ride recorder, CSV export, upload
