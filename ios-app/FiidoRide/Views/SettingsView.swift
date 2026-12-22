@@ -100,9 +100,9 @@ struct SettingsView: View {
                 }
 
                 Section("About") {
-                    LabeledContent("Version", value: [info("CFBundleShortVersionString"), info("FiidoGitCommit"), buildDate]
-                        .compactMap { $0 }.joined(separator: " · "))
-                        .lineLimit(1)
+                    LabeledContent("Version", value: info("CFBundleShortVersionString") ?? "–")
+                    LabeledContent("Commit", value: info("FiidoGitCommit") ?? "–")
+                    LabeledContent("Deployed", value: buildDate ?? "–")
                 }
             }
             .navigationTitle("Settings")
