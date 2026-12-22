@@ -2,7 +2,7 @@ import SwiftData
 import SwiftUI
 
 @main
-struct FiidoRideMoApp: App {
+struct FiidoRideApp: App {
     private let container: ModelContainer
     private let pipeline: ClosedRidePipeline
     @State private var settings: AppSettings

@@ -21,7 +21,7 @@ final class RideRecorder {
     @ObservationIgnored private var unsaved = 0
     @ObservationIgnored private var closeTask: Task<Void, Never>?
     private let idleTimeout: TimeInterval = 120
-    private static let log = Logger(subsystem: "org.mnalavadi.FiidoRideMo", category: "RideRecorder")
+    private static let log = Logger(subsystem: "org.mnalavadi.FiidoRide", category: "RideRecorder")
 
     init(context: ModelContext, location: LocationTracker, pipeline: ClosedRidePipeline) {
         self.context = context

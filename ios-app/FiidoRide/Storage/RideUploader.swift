@@ -33,7 +33,7 @@ enum UploadError: LocalizedError {
 /// closes mid-run goes too. Stops at the first failure; the next call retries from there.
 @ModelActor
 actor RideUploader {
-    private static let log = Logger(subsystem: "org.mnalavadi.FiidoRideMo", category: "RideUploader")
+    private static let log = Logger(subsystem: "org.mnalavadi.FiidoRide", category: "RideUploader")
     private static let timeout: TimeInterval = 60
     private static let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown"
 

@@ -19,7 +19,7 @@ ios-app/scripts/deploy.sh
 
 This regenerates the Xcode project and calls the shared deploy script in `~/code/projects/iOS-App-Deploy` (app id `fiido` in its `config.json`). That script builds a Release, installs it over Wi-Fi and launches it. It's signed with a free Apple ID, so the install expires after 7 days; the iOS App Deploy menu bar app redeploys it before then.
 
-For development, `cd ios-app && xcodegen generate && open FiidoRideMo.xcodeproj`. New Swift files under `FiidoRideMo/` are picked up automatically (synced folder); only `project.yml` changes need a regenerate.
+For development, `cd ios-app && xcodegen generate && open FiidoRide.xcodeproj`. New Swift files under `FiidoRide/` are picked up automatically (synced folder); only `project.yml` changes need a regenerate.
 
 On first launch, allow Bluetooth and location, and set location to "Always" in iOS Settings so GPS can start with the phone in a pocket. Close the official Fiido app first: the bike accepts only one Bluetooth connection at a time.
 
@@ -263,7 +263,7 @@ To rebuild, from `imputation/`:
    ```
 
 2. Create `data/imputation/settings.json` with `purchase_date` and `display_swap_date`. The odometer readings come from `ios-app/Local.xcconfig` (see [Configuration](#configuration)), so they match the odometer card.
-3. Run `uv run python report.py`. It writes `data/imputation/report.html` (a map of every kept and rejected trip, plus the checks against the odometer) and `ios-app/FiidoRideMo/RebuiltRides.json`, which carries each ride's thinned track for the Stats map.
+3. Run `uv run python report.py`. It writes `data/imputation/report.html` (a map of every kept and rejected trip, plus the checks against the odometer) and `ios-app/FiidoRide/RebuiltRides.json`, which carries each ride's thinned track for the Stats map.
 4. Copy `RebuiltRides.json` to the machine that builds the app, and build. Both that file and `data/` are gitignored, because this repo is public: a build without the file just has no rebuilt rides.
 
 Tests: `uv run pytest`.
@@ -271,11 +271,11 @@ Tests: `uv run pytest`.
 ## Configuration
 
 - **`.env`** (repo root, gitignored): `TRACE_HOST` and `TRACE_API_TOKEN`, as in Quick start. `ios-app/Config.xcconfig` includes it, so the app build picks them up; without them the app doesn't upload. Gotchas: because of that include, use plain `KEY=value` lines only, since a `#` comment line breaks the build, and give a host, not a URL, since `//` starts an xcconfig comment.
-- **In-app settings** are stored in `UserDefaults`; the keys and defaults are in [`AppSettings.swift`](ios-app/FiidoRideMo/AppSettings.swift). Rule defaults come from FiidoKit ([`AutoEcoConfig`](ios-app/FiidoKit/Sources/FiidoKit/AutoEco.swift), [`AutoPowerConfig`](ios-app/FiidoKit/Sources/FiidoKit/AutoPower.swift)).
+- **In-app settings** are stored in `UserDefaults`; the keys and defaults are in [`AppSettings.swift`](ios-app/FiidoRide/AppSettings.swift). Rule defaults come from FiidoKit ([`AutoEcoConfig`](ios-app/FiidoKit/Sources/FiidoKit/AutoEco.swift), [`AutoPowerConfig`](ios-app/FiidoKit/Sources/FiidoKit/AutoPower.swift)).
 - **Bike-specific values:** `ios-app/Local.xcconfig`, gitignored so they stay out of this public repo:
   - `BIKE_SERIAL = <number>`. Without it the Serial row is hidden.
   - `PURCHASE_ODOMETER_KM` (bike total when you bought it) and `OLD_DISPLAY_KM` (the old display's reading, if the display was ever replaced), for the odometer card: bike total = old display + current display; "Mine" = bike total − purchase reading. Each counts as 0 when unset.
-- **App icon:** the committed icon was made from a bike photo that isn't in the repo. To make one from your own photo, from `ios-app/`: `uv run design/make_icon.py <photo>.png FiidoRideMo/Assets.xcassets/AppIcon.appiconset/icon-1024.png`.
+- **App icon:** the committed icon was made from a bike photo that isn't in the repo. To make one from your own photo, from `ios-app/`: `uv run design/make_icon.py <photo>.png FiidoRide/Assets.xcassets/AppIcon.appiconset/icon-1024.png`.
 
 ## Project structure
 
@@ -291,8 +291,8 @@ Tests: `uv run pytest`.
 │   │   │                        rules, sun position, elevation and speed-density maths
 │   │   ├── Sources/FiidoConvert/  fiido-convert: pulled ride files → SQLite
 │   │   └── Tests/FiidoKitTests/ tests against a real C21 capture
-│   ├── FiidoRideMoWidgets/      lock screen widget: a bike icon that opens the app
-│   └── FiidoRideMo/             the app
+│   ├── FiidoRideWidgets/        lock screen widget: a bike icon that opens the app
+│   └── FiidoRide/               the app
 │       ├── Bike/                CoreBluetooth connection and poll loop, location tracker
 │       ├── Storage/             SwiftData models, day/charge grouping, ride recorder, CSV export, upload
 │       └── Views/               RideView, RidesView, SettingsView (one per tab) and Shared

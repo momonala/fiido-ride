@@ -81,7 +81,7 @@ final class ClosedRidePipeline {
     private var running = false
     private var again = false
     private var backgroundTask = UIBackgroundTaskIdentifier.invalid
-    private static let log = Logger(subsystem: "org.mnalavadi.FiidoRideMo", category: "ClosedRidePipeline")
+    private static let log = Logger(subsystem: "org.mnalavadi.FiidoRide", category: "ClosedRidePipeline")
 
     init(container: ModelContainer, uploads: RideUploads?) {
         self.container = container

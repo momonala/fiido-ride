@@ -10,7 +10,7 @@ enum RebuiltRides {
         do {
             return try RebuiltRide.decoded(from: Data(contentsOf: url))
         } catch {
-            Logger(subsystem: "org.mnalavadi.FiidoRideMo", category: "RebuiltRides")
+            Logger(subsystem: "org.mnalavadi.FiidoRide", category: "RebuiltRides")
                 .error("Reading rebuilt rides failed: \(error.localizedDescription)")
             return []
         }
