@@ -103,6 +103,9 @@ struct SettingsView: View {
                     LabeledContent("Version", value: info("CFBundleShortVersionString") ?? "–")
                     LabeledContent("Commit", value: info("FiidoGitCommit") ?? "–")
                     LabeledContent("Deployed", value: buildDate ?? "–")
+                    LabeledContent("Weather") {
+                        Link("Open-Meteo", destination: URL(string: "https://open-meteo.com")!)
+                    }
                 }
             }
             .navigationTitle("Settings")
