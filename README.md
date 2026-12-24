@@ -68,6 +68,8 @@ flowchart LR
 
 A handlebar display. The big number is speed in km/h, with the clock above it and a short speed trace below it, drawn in the assist mode's colour. Top right, from the top: the Bluetooth link and its signal strength, the phone's battery, the weather (an icon for sun, cloud, rain and so on, the temperature and this hour's chance of rain, as in "6° · 40%"), this ride's distance with today's total ("5 · 15 km"), and the range ("45/71 km": km left until empty, out of the total this charge should give you, km ridden since the charge plus km left). The range row lines up with the bottom of the clock. At the bottom are the assist selector, Auto, Eco and Normal (long-press for Off, Sport, Turbo and Turbo+), and the bike's battery % (grey when it's the last reading, with the bike off or out of reach). The light is left to the bike's own button and [Light after dark](#light-after-dark). Power is in the top-left corner.
 
+Swipe the speed trace for ride stats: this ride's distance, time and average speed (stops included), today's distance, and how far a full charge goes at today's battery use next to the usual (your last 100 rides, leaving out today).
+
 The battery % is finer than the bars on the bike's own display. It dips under load and recovers at rest, so treat range as an estimate.
 
 ### Auto-Eco

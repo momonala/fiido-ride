@@ -31,6 +31,7 @@ private struct HUDView: View {
     private static let columnNudge: CGFloat = 3
     private static let unitGap: CGFloat = 6
     private static let controlRowHeight: CGFloat = 90
+    private static let pageDotsHeight: CGFloat = 36
     private static let boostPulseScale = 1.08
 
     var body: some View {
@@ -82,9 +83,16 @@ private struct HUDView: View {
                 .padding(.top, 24)
                 Spacer()
 
-                SpeedTrace(points: bike.trace.points, window: bike.trace.window, color: bike.displayedLevel?.traceColor ?? .blue,
-                           scrolling: stats?.controllerOn == true && !reduceMotion)
-                    .frame(height: 144)
+                TabView {
+                    SpeedTrace(points: bike.trace.points, window: bike.trace.window, color: bike.displayedLevel?.traceColor ?? .blue,
+                               scrolling: stats?.controllerOn == true && !reduceMotion)
+                        .padding(.bottom, Self.pageDotsHeight)
+                    LiveStats()
+                        .padding(.bottom, Self.pageDotsHeight)
+                }
+                .tabViewStyle(.page)
+                .indexViewStyle(.page(backgroundDisplayMode: .always))
+                .frame(height: 144 + Self.pageDotsHeight)
             }
             .contentShape(.rect)
             .onTapGesture(count: 2) {
@@ -310,13 +318,7 @@ private struct DistanceBadge: View {
 /// Km left on the battery, then the total this charge should give.
 private struct RangeBadge: View {
     let battery: Int?
-    @Query(Self.recentRides) private var newestFirst: [Ride]
-
-    private static var recentRides: FetchDescriptor<Ride> {
-        var descriptor = FetchDescriptor<Ride>(sortBy: [SortDescriptor(\.start, order: .reverse)])
-        descriptor.fetchLimit = 100
-        return descriptor
-    }
+    @Query(Ride.recent) private var newestFirst: [Ride]
 
     var body: some View {
         let charges = RideGroup.grouping(newestFirst.reversed(), by: .charges)
