@@ -46,7 +46,6 @@ final class Ride {
     private static let odometerStepKm = 0.1
     var wentAnywhere: Bool { distanceKm >= Self.odometerStepKm / 2 }
     var duration: TimeInterval { end.timeIntervalSince(start) }
-    var averageSpeedKmh: Double? { duration > 0 ? distanceKm / (duration / 3600) : nil }
     /// A ride that ends higher than it started, after a start reading taken under load, counts as 0.
     var batteryUsed: Int { max(0, startBattery - endBattery) }
 
@@ -109,7 +108,6 @@ struct RideGroup: Identifiable, Hashable {
     }
 
     var batteryPerKm: Double? { Ride.batteryPerKm(used: batteryUsed, distanceKm: distanceKm) }
-    var fullChargeKm: Double? { batteryPerKm.map { 100 / $0 } }
 
     /// `charges` newest first.
     static func chargeRange(_ charges: [RideGroup], battery: Int) -> (leftKm: Double, chargeKm: Double)? {

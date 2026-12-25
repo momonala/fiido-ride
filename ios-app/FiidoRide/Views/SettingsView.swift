@@ -4,12 +4,13 @@ import MapKit
 import SwiftData
 import SwiftUI
 import UIKit
-import UserNotifications
 
 struct SettingsView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(BikeConnection.self) private var bike
     @Environment(LocationTracker.self) private var location
+    @State private var showingAutoPowerInfo = false
+    @State private var showingAutoEcoInfo = false
 
     var body: some View {
         @Bindable var settings = settings
@@ -33,16 +34,22 @@ struct SettingsView: View {
                 }
 
                 Section("Power") {
-                    Toggle("Auto power by proximity", isOn: $settings.autoPower)
-                        .onChange(of: settings.autoPower) { _, on in
-                            if on, settings.autoPowerNotifications { requestNotificationPermission() }
-                        }
+                    HStack {
+                        Text("Auto power by proximity")
+                            .accessibilityHidden(true)
+                        InfoButton(title: "About auto power") { showingAutoPowerInfo = true }
+                        Spacer()
+                        Toggle("Auto power by proximity", isOn: $settings.autoPower)
+                            .labelsHidden()
+                    }
+                    .onChange(of: settings.autoPower) { _, on in
+                        guard on, !settings.autoPowerInfoShown else { return }
+                        settings.autoPowerInfoShown = true
+                        showingAutoPowerInfo = true
+                    }
                     if settings.autoPower {
                         LabeledContent("State", value: bike.autoPowerStatus?.label ?? "–")
-                        Toggle("Notifications", isOn: $settings.autoPowerNotifications)
-                            .onChange(of: settings.autoPowerNotifications) { _, on in
-                                if on { requestNotificationPermission() }
-                            }
+                        AutoPowerNotificationsToggle()
                         WheelRow(title: "On/off at", selection: $settings.autoPowerDbm,
                                  values: stride(from: -40.0, through: -100, by: -1).map { $0 }, unit: "dBm")
                         if settings.home != nil {
@@ -53,11 +60,16 @@ struct SettingsView: View {
                     }
                 }
 
-                Section("Auto-Eco") {
+                Section {
                     WheelRow(title: "Eco above", selection: $settings.thresholdKmh,
                              values: stride(from: 10.0, through: 30, by: 1).map { $0 }, unit: "km/h")
                     WheelRow(title: "Normal below", selection: normalBelow,
                              values: stride(from: 5.0, through: settings.thresholdKmh, by: 0.5).map { $0 }, unit: "km/h", digits: 1)
+                } header: {
+                    HStack {
+                        Text("Auto-Eco")
+                        InfoButton(title: "About Auto-Eco") { showingAutoEcoInfo = true }
+                    }
                 }
 
                 Section("Bike") {
@@ -109,6 +121,8 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
+            .sheet(isPresented: $showingAutoPowerInfo) { AutoPowerInfoView() }
+            .sheet(isPresented: $showingAutoEcoInfo) { AutoEcoInfoView() }
         }
     }
 
@@ -136,10 +150,6 @@ struct SettingsView: View {
         info("FiidoBuildDate")
             .flatMap { try? Date($0, strategy: .iso8601) }
             .map { "\($0.formatted(.dateTime.day().month(.abbreviated))) \($0.formatted(date: .omitted, time: .shortened))" }
-    }
-
-    private func requestNotificationPermission() {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 }
 
@@ -300,7 +310,7 @@ private struct MenuRow: View {
     }
 }
 
-private struct HomeRow: View {
+struct HomeRow: View {
     @Environment(AppSettings.self) private var settings
     @Environment(LocationTracker.self) private var location
     @State private var locating = false

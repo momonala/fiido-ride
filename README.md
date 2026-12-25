@@ -66,15 +66,15 @@ flowchart LR
 
 ### Live screen
 
-A handlebar display. The big number is speed in km/h, with the clock above it and a short speed trace below it, drawn in the assist mode's colour. Top right, from the top: the Bluetooth link and its signal strength, the phone's battery, the weather (an icon for sun, cloud, rain and so on, the temperature and this hour's chance of rain, as in "6° · 40%"), this ride's distance with today's total ("5 · 15 km"), and the range ("45/71 km": km left until empty, out of the total this charge should give you, km ridden since the charge plus km left). The range row lines up with the bottom of the clock. At the bottom are the assist selector, Auto, Eco and Normal (long-press for Off, Sport, Turbo and Turbo+), and the bike's battery % (grey when it's the last reading, with the bike off or out of reach). The light is left to the bike's own button and [Light after dark](#light-after-dark). Power is in the top-left corner.
+A handlebar display. The big number is speed in km/h, with the clock above it and a short speed trace below it, drawn in the assist mode's colour. Top right, from the top: the Bluetooth link and its signal strength, the phone's battery, the weather (an icon for sun, cloud, rain and so on, the temperature and this hour's chance of rain, as in "6° · 40%"), this ride's distance with today's total ("5 · 15 km"), and the range ("45/71 km": km left until empty, out of the total this charge should give you, km ridden since the charge plus km left). The range row lines up with the bottom of the clock. At the bottom are the assist selector, Auto-Eco, Eco and Normal (long-press for Off, Sport, Turbo and Turbo+), and the bike's battery % (grey when it's the last reading, with the bike off or out of reach). The light is left to the bike's own button and [Light after dark](#light-after-dark). Power is in the top-left corner.
 
-Swipe the speed trace for ride stats: this ride's distance, time and average speed (stops included), today's distance, and how far a full charge goes at today's battery use next to the usual (your last 100 rides, leaving out today).
+Tap the top-right panel to expand it: the same live values, larger and with titles. It also opens once by itself, after the Auto-Eco introduction on first launch.
 
 The battery % is finer than the bars on the bike's own display. It dips under load and recovers at rest, so treat range as an estimate.
 
 ### Auto-Eco
 
-Normal assist gets you from a stop up to speed; Eco is enough to cruise. Auto, the default, switches between the two for you.
+Normal assist gets you from a stop up to speed; Eco is enough to cruise. Auto-Eco, the default, switches between the two for you.
 
 ```mermaid
 stateDiagram-v2
@@ -89,17 +89,17 @@ stateDiagram-v2
     Normal --> Manual: level changed on the bike
     Eco --> Manual
     Boost --> Manual
-    Manual --> Normal: tap Auto
+    Manual --> Normal: tap Auto-Eco
 ```
 
-- **Boost**, for overtaking: double-tap anywhere above the assist selector and you get Normal for 10 seconds at any speed. It starts with a burst of light from the speed; while it runs, lightning crackles out from the centre, thinning as the time runs out.
-- Change level on the bike's own display and Auto steps aside until you tap Auto again.
-- With Auto on, switching the bike on in Sport or Turbo drops it straight to Normal or Eco.
-- Both speeds are set in Settings → Auto-Eco.
+- **Boost**, for overtaking: double-tap anywhere above the assist selector, except the top-right panel, and you get Normal for 10 seconds at any speed. It starts with a burst of light from the speed; while it runs, lightning crackles out from the centre, thinning as the time runs out.
+- Change level on the bike's own display and Auto-Eco steps aside until you tap Auto-Eco again.
+- With Auto-Eco on, switching the bike on in Sport or Turbo drops it straight to Normal or Eco.
+- Both speeds are set in Settings → Auto-Eco. The info icon there reopens the introduction shown on first launch.
 
 ### Auto power
 
-Off by default (Settings → Power). Walk away from the parked bike and it switches off; come back and it switches on. The app judges distance by Bluetooth signal strength, against the "On/off at" setting. Near home, a spot you set in Settings → Power, it waits until you're closer before switching on, so walking past the garage doesn't wake the bike. Each switch posts one notification, unless Notifications is off. It needs the app running, and iOS can suspend it between rides.
+Off by default (Settings → Power). Walk away from the parked bike and it switches off; come back and it switches on. The app judges distance by Bluetooth signal strength, against the "On/off at" setting. Near home, a spot you set in Settings → Power, it waits until you're closer before switching on, so walking past the garage doesn't wake the bike. Turn on Notifications to get one for each switch. The first time you enable auto power, a sheet explains both options; the info icon next to the toggle reopens it. It needs the app running, and iOS can suspend it between rides.
 
 ### Light after dark
 
@@ -187,9 +187,9 @@ Power on works because the C21 keeps answering Bluetooth while off. The app only
 ### Auto-Eco rule
 
 - A hold time and a gap between the two speeds stop it flapping around one speed.
-- Every level it sets is written to the bike and confirmed from the next status reading. A write the bike ignores is sent once more, then Auto gives up.
-- With the bike already in Eco or Normal at switch-on, Auto keeps that level until the speed rule says otherwise. From Off, Sport or Turbo it writes the right level at once.
-- Boost is a state of the same rule: it writes Normal and holds it for `boostDuration`, ignoring speed. If a speed-rule write is still unconfirmed, the boost takes it over, so Auto survives whichever write lands first. It needs Auto, a live link and the bike on.
+- Every level it sets is written to the bike and confirmed from the next status reading. A write the bike ignores is sent once more, then Auto-Eco gives up.
+- With the bike already in Eco or Normal at switch-on, Auto-Eco keeps that level until the speed rule says otherwise. From Off, Sport or Turbo it writes the right level at once.
+- Boost is a state of the same rule: it writes Normal and holds it for `boostDuration`, ignoring speed. If a speed-rule write is still unconfirmed, the boost takes it over, so Auto-Eco survives whichever write lands first. It needs Auto-Eco, a live link and the bike on.
 - The rule is `AutoEco` in FiidoKit; speeds and timings live in [`AutoEcoConfig`](ios-app/FiidoKit/Sources/FiidoKit/AutoEco.swift).
 
 ### Auto power rule
@@ -207,8 +207,8 @@ The app reads the link's signal strength (RSSI) every poll; the Live screen show
 - **Home:** "Set home here" saves a GPS fix on the phone. Close to it, switch-on uses the home threshold; switch-off is unchanged. The check uses iOS's last known position, usually where the last ride ended, so in practice it means "the bike is parked at home".
 - A disconnect the app asked for, an app relaunch, or switching the bike off by hand while staying near it never leads to an auto-on. Walking out of range for a while after a manual switch-off does count as Away.
 - If you come back near the bike, or it moves, before a missed off command is resent, the resend is cancelled and the rule is Armed again.
-- A switch-off posts one notification once the bike reports off (with the signal that triggered it), or one saying it didn't switch off after the resend. Switch-on posts one when the command is sent.
-- Notifications show even with the app open. Permission is requested when auto power or Notifications is turned on.
+- With Notifications on (off by default), a switch-off posts one notification once the bike reports off (with the signal that triggered it), or one saying it didn't switch off after the resend. Switch-on posts one when the command is sent.
+- Notifications show even with the app open. Permission is requested when Notifications is turned on.
 - Thresholds and timings live in [`AutoPowerConfig`](ios-app/FiidoKit/Sources/FiidoKit/AutoPower.swift).
 
 ### Sunset calculation

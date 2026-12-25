@@ -247,18 +247,16 @@ private struct RideSummary: View {
 struct Stat: View {
     let title: String
     let value: String
-    let font: Font
 
-    init(_ title: String, _ value: String, font: Font = .headline) {
+    init(_ title: String, _ value: String) {
         self.title = title
         self.value = value
-        self.font = font
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(value)
-                .font(font)
+                .font(.headline)
                 .monospacedDigit()
                 .contentTransition(.numericText())
                 .animation(.smooth(duration: 0.25), value: value)

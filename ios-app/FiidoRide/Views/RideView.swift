@@ -31,7 +31,8 @@ private struct HUDView: View {
     private static let columnNudge: CGFloat = 3
     private static let unitGap: CGFloat = 6
     private static let controlRowHeight: CGFloat = 90
-    private static let pageDotsHeight: CGFloat = 36
+    /// The status column rises above the clock; taps have to reach it there.
+    private static let statusOverhang: CGFloat = 40
     private static let boostPulseScale = 1.08
 
     var body: some View {
@@ -83,18 +84,13 @@ private struct HUDView: View {
                 .padding(.top, 24)
                 Spacer()
 
-                TabView {
-                    SpeedTrace(points: bike.trace.points, window: bike.trace.window, color: bike.displayedLevel?.traceColor ?? .blue,
-                               scrolling: stats?.controllerOn == true && !reduceMotion)
-                        .padding(.bottom, Self.pageDotsHeight)
-                    LiveStats()
-                        .padding(.bottom, Self.pageDotsHeight)
-                }
-                .tabViewStyle(.page)
-                .indexViewStyle(.page(backgroundDisplayMode: .always))
-                .frame(height: 144 + Self.pageDotsHeight)
+                SpeedTrace(points: bike.trace.points, window: bike.trace.window, color: bike.displayedLevel?.traceColor ?? .blue,
+                           scrolling: stats?.controllerOn == true && !reduceMotion)
+                    .frame(height: 144)
             }
+            .padding(.top, Self.statusOverhang)
             .contentShape(.rect)
+            .padding(.top, -Self.statusOverhang)
             .onTapGesture(count: 2) {
                 guard bike.boost() else { return }
                 poweredUntil = bike.boostEnd
@@ -158,23 +154,40 @@ private struct CornerControls: View {
     }
 }
 
-/// Its last row sits on the clock's baseline.
+/// Its last row sits on the clock's baseline. The rows are too small to tap one by one, so a tap anywhere expands them all.
 private struct StatusColumn: View {
     let battery: Int?
+    @Environment(AppSettings.self) private var settings
+    @Environment(LocationTracker.self) private var location
+    @State private var weather: Weather?
+    @State private var showingDetails = false
     private static let width: CGFloat = 77
     private static let rowGap: CGFloat = 4
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Self.rowGap) {
-            BluetoothBadge()
-            PhoneBatteryBadge()
-            WeatherBadge()
-            TimelineView(.everyMinute) { context in
-                DistanceBadge(startOfToday: Calendar.current.startOfDay(for: context.date))
+        Button { showingDetails = true } label: { badges }
+            .buttonStyle(.plain)
+            .infoPopover(isPresented: $showingDetails, arrowEdge: .top) {
+                items.environment(\.statusExpanded, true)
             }
-            RangeBadge(battery: battery)
+            .task { await keepWeatherFresh() }
+            .onChange(of: settings.autoEcoInfoShown) { showingDetails = true }
+    }
+
+    private var badges: some View {
+        VStack(alignment: .leading, spacing: Self.rowGap) { items }
+            .frame(width: Self.width, alignment: .leading)
+            .contentShape(.rect)
+    }
+
+    @ViewBuilder private var items: some View {
+        BluetoothBadge()
+        PhoneBatteryBadge()
+        WeatherBadge(weather: weather)
+        TimelineView(.everyMinute) { context in
+            DistanceBadge(startOfToday: Calendar.current.startOfDay(for: context.date))
         }
-        .frame(width: Self.width, alignment: .leading)
+        RangeBadge(battery: battery)
     }
 }
 
@@ -234,28 +247,71 @@ private struct BikeBattery: View {
     }
 }
 
-private struct WeatherBadge: View {
-    @Environment(LocationTracker.self) private var location
-    @State private var weather: Weather?
+private extension EnvironmentValues {
+    @Entry var statusExpanded = false
+}
+
+private struct StatusLine: Identifiable {
+    let title: String
+    let value: String
+    var id: String { title }
+}
+
+/// One item of the status column: a terse badge there, titled values in its popout.
+private struct StatusItem<Icon: View>: View {
+    let compact: String
+    let lines: [StatusLine]
+    var tint: Color?
+    @ViewBuilder let icon: Icon
+    @Environment(\.statusExpanded) private var expanded
 
     var body: some View {
-        HStack(spacing: hudIconGap) {
-            Image(systemName: weather?.symbol ?? "cloud")
-                .symbolRenderingMode(.multicolor)
-                .hudIcon()
-            Text(label)
+        if expanded {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                icon
+                    .font(.body)
+                    .foregroundStyle(tint ?? .primary)
+                    .frame(width: 26)
+                VStack(spacing: 4) {
+                    ForEach(lines) { line in
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(line.title).font(.subheadline).foregroundStyle(.secondary)
+                            Spacer()
+                            Text(line.value).font(.title3.weight(.semibold)).monospacedDigit()
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+        } else {
+            HStack(spacing: hudIconGap) {
+                icon.hudIcon()
+                Text(compact)
+            }
+            .foregroundStyle(tint ?? .white)
+            .hudBadge()
         }
-        .hudBadge()
-        .task { await keepFresh() }
     }
+}
 
-    private var label: String {
-        guard let weather else { return "–" }
-        let temperature = "\(Int(weather.temperatureC.rounded()))°"
-        return weather.rainChancePercent.map { "\(temperature) · \($0)%" } ?? temperature
+private struct WeatherBadge: View {
+    @Environment(\.statusExpanded) private var expanded
+    let weather: Weather?
+
+    var body: some View {
+        let temperature = weather.map { weather in "\(Int(weather.temperatureC.rounded()))°" } ?? "–"
+        let rain = weather?.rainChancePercent.map { "\($0)%" }
+        StatusItem(compact: rain.map { "\(temperature) · \($0)" } ?? temperature,
+                   lines: [StatusLine(title: "Temperature", value: temperature),
+                           StatusLine(title: "Chance of rain", value: rain ?? "–")]) {
+            Image(systemName: weather?.symbol ?? "cloud")
+                .symbolRenderingMode(expanded ? .monochrome : .multicolor)
+        }
     }
+}
 
-    private func keepFresh() async {
+extension StatusColumn {
+    private func keepWeatherFresh() async {
         while !Task.isCancelled {
             var place = location.lastKnown
             if place.map({ -$0.timestamp.timeIntervalSinceNow > Self.refreshSeconds }) ?? true {
@@ -306,12 +362,11 @@ private struct DistanceBadge: View {
         let current = recorder.currentRide
         let trip = current?.distanceKm ?? 0
         let today = todaysRides.filter { $0.id != current?.id }.map(\.distanceKm).reduce(0, +) + trip
-        HStack(spacing: hudIconGap) {
+        StatusItem(compact: "\(number(trip, digits: 0)) · \(formatted(today, "km", digits: 0))",
+                   lines: [StatusLine(title: "This ride", value: formatted(trip, "km", digits: 1)),
+                           StatusLine(title: "Today", value: formatted(today, "km", digits: 1))]) {
             Image(systemName: "bicycle")
-                .hudIcon()
-            Text("\(number(trip, digits: 0)) · \(formatted(today, "km", digits: 0))")
         }
-        .hudBadge()
     }
 }
 
@@ -323,25 +378,25 @@ private struct RangeBadge: View {
     var body: some View {
         let charges = RideGroup.grouping(newestFirst.reversed(), by: .charges)
         let range = battery.flatMap { RideGroup.chargeRange(charges, battery: $0) }
-        HStack(spacing: hudIconGap) {
+        StatusItem(compact: range.map { "\(number($0.leftKm, digits: 0))/\(formatted($0.chargeKm, "km", digits: 0))" } ?? "–",
+                   lines: [StatusLine(title: "Range left", value: formatted(range?.leftKm, "km", digits: 0)),
+                           StatusLine(title: "This charge in total", value: formatted(range?.chargeKm, "km", digits: 0))]) {
             Image(systemName: "fuelpump.fill")
-                .hudIcon()
-            Text(range.map { "\(number($0.leftKm, digits: 0))/\(formatted($0.chargeKm, "km", digits: 0))" } ?? "–")
         }
-        .hudBadge()
     }
 }
 
 private struct BluetoothBadge: View {
     @Environment(BikeConnection.self) private var bike
+    @Environment(\.statusExpanded) private var expanded
 
     var body: some View {
-        HStack(spacing: hudIconGap) {
-            ConnectionIndicator(color: .white)
-                .hudIcon()
-            Text(formatted(bike.signalDbm, "dBm", digits: 0))
+        let signal = formatted(bike.signalDbm, "dBm", digits: 0)
+        StatusItem(compact: signal,
+                   lines: [StatusLine(title: "Bike", value: bike.link.label),
+                           StatusLine(title: "Signal", value: signal)]) {
+            ConnectionIndicator(color: expanded ? .primary : .white)
         }
-        .hudBadge()
     }
 }
 
@@ -363,19 +418,19 @@ private extension View {
 }
 
 private struct PhoneBatteryBadge: View {
+    @Environment(\.statusExpanded) private var expanded
     @State private var level = UIDevice.current.batteryLevel
     @State private var state = UIDevice.current.batteryState
 
     var body: some View {
         let charging = state == .charging || state == .full
-        HStack(spacing: hudIconGap) {
+        let percent = level >= 0 ? "\(Int((level * 100).rounded()))%" : "–"
+        StatusItem(compact: percent,
+                   lines: [StatusLine(title: charging ? "Phone charging" : "Phone battery", value: percent)],
+                   tint: charging ? (expanded ? .green : .neonGreen) : nil) {
             Image(systemName: charging ? "bolt.fill" : "iphone")
                 .contentTransition(.symbolEffect(.replace))
-                .hudIcon()
-            Text(level >= 0 ? "\(Int((level * 100).rounded()))%" : "–")
         }
-        .foregroundStyle(charging ? .neonGreen : .white)
-        .hudBadge()
         .animation(.smooth, value: charging)
         .onAppear {
             UIDevice.current.isBatteryMonitoringEnabled = true
@@ -587,7 +642,7 @@ private struct BoostRing: View {
     }
 }
 
-/// Auto, Eco and Normal, one tap each. A long press offers the levels ridden rarely.
+/// Auto-Eco, Eco and Normal, one tap each. A long press offers the levels ridden rarely.
 private struct AssistSegments: View {
     private enum Choice: Hashable {
         case auto
@@ -628,7 +683,7 @@ private struct AssistSegments: View {
 
     private func title(_ choice: Choice) -> String {
         switch choice {
-        case .auto: "Auto"
+        case .auto: "Auto-Eco"
         case .level(let level): level.name
         }
     }

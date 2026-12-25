@@ -6,7 +6,7 @@ import Observation
 @MainActor @Observable
 final class AppSettings {
     private enum Key: String {
-        case autoAssist, thresholdKmh, hysteresisKmh, keepScreenOn, autoPower, autoPowerNotifications, autoPowerDbm, homeAutoPowerOnDbm, lightsAfterDark, home
+        case autoAssist, thresholdKmh, hysteresisKmh, keepScreenOn, autoPower, autoPowerInfoShown, autoEcoInfoShown, autoPowerNotifications, autoPowerDbm, homeAutoPowerOnDbm, lightsAfterDark, home
     }
 
     var autoAssist: Bool { didSet { store(autoAssist, .autoAssist) } }
@@ -14,6 +14,8 @@ final class AppSettings {
     var hysteresisKmh: Double { didSet { store(hysteresisKmh, .hysteresisKmh) } }
     var keepScreenOn: Bool { didSet { store(keepScreenOn, .keepScreenOn) } }
     var autoPower: Bool { didSet { store(autoPower, .autoPower) } }
+    var autoPowerInfoShown: Bool { didSet { store(autoPowerInfoShown, .autoPowerInfoShown) } }
+    var autoEcoInfoShown: Bool { didSet { store(autoEcoInfoShown, .autoEcoInfoShown) } }
     var autoPowerNotifications: Bool { didSet { store(autoPowerNotifications, .autoPowerNotifications) } }
     var autoPowerDbm: Double {
         didSet {
@@ -62,7 +64,9 @@ final class AppSettings {
         hysteresisKmh = defaults.object(forKey: Key.hysteresisKmh.rawValue) as? Double ?? autoEco.hysteresisKmh
         keepScreenOn = defaults.object(forKey: Key.keepScreenOn.rawValue) as? Bool ?? true
         autoPower = defaults.object(forKey: Key.autoPower.rawValue) as? Bool ?? false
-        autoPowerNotifications = defaults.object(forKey: Key.autoPowerNotifications.rawValue) as? Bool ?? true
+        autoPowerInfoShown = defaults.object(forKey: Key.autoPowerInfoShown.rawValue) as? Bool ?? false
+        autoEcoInfoShown = defaults.object(forKey: Key.autoEcoInfoShown.rawValue) as? Bool ?? false
+        autoPowerNotifications = defaults.object(forKey: Key.autoPowerNotifications.rawValue) as? Bool ?? false
         let autoPowerConfig = AutoPowerConfig()
         autoPowerDbm = defaults.object(forKey: Key.autoPowerDbm.rawValue) as? Double ?? autoPowerConfig.thresholdRssi
         homeAutoPowerOnDbm = defaults.object(forKey: Key.homeAutoPowerOnDbm.rawValue) as? Double ?? autoPowerConfig.homeOnRssi

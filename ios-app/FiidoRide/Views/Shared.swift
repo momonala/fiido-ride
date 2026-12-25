@@ -101,6 +101,53 @@ struct PowerButton: View {
     }
 }
 
+struct InfoButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(title, systemImage: "info.circle", action: action)
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+    }
+}
+
+/// One explained item: its icon, a short title and a sentence.
+struct InfoRow: View {
+    let symbol: String
+    let title: String
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Image(systemName: symbol)
+                .foregroundStyle(.tint)
+                .frame(width: 24)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.subheadline.weight(.semibold))
+                Text(text)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension View {
+    /// A bubble pointing at this view, on iPhone too.
+    func infoPopover(isPresented: Binding<Bool>, arrowEdge: Edge? = nil, @ViewBuilder rows: @escaping () -> some View) -> some View {
+        popover(isPresented: isPresented, arrowEdge: arrowEdge) {
+            VStack(alignment: .leading, spacing: 14) { rows() }
+                .padding(20)
+                .frame(width: 310, alignment: .leading)
+                .presentationCompactAdaptation(.popover)
+        }
+    }
+}
+
 struct ExportButton: View {
     @Environment(\.modelContext) private var context
     @State private var files: ExportedFiles?
