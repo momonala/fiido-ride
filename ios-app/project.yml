@@ -57,6 +57,7 @@ targets:
         FiidoTraceHost: $(TRACE_HOST)
         FiidoTraceToken: $(TRACE_API_TOKEN)
         UILaunchScreen: {}
+        UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIBackgroundModes: [bluetooth-central, location]
         NSBluetoothAlwaysUsageDescription: Connects to your Fiido to read ride data and switch assist levels.
