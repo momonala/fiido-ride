@@ -34,6 +34,7 @@ private struct HUDView: View {
     /// The status column rises above the clock; taps have to reach it there.
     private static let statusOverhang: CGFloat = 40
     private static let boostPulseScale = 1.08
+    private static let notchClearance: CGFloat = 20
 
     var body: some View {
         let stats = bike.stats
@@ -53,7 +54,7 @@ private struct HUDView: View {
                     StatusColumn(battery: battery)
                         .offset(x: Self.columnNudge)
                 }
-                .padding(.top, 12)
+                .padding(.top, Self.notchClearance)
                 .zIndex(1)
 
                 Spacer()
@@ -188,6 +189,7 @@ private struct StatusColumn: View {
 
     private var badges: some View {
         VStack(alignment: .leading, spacing: Self.rowGap) { items }
+            .dynamicTypeSize(.large)
             .frame(width: Self.width, alignment: .leading)
             .contentShape(.rect)
     }
