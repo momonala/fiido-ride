@@ -34,6 +34,7 @@ final class BikeConnection: NSObject {
     @ObservationIgnored private var central: CBCentralManager!
     @ObservationIgnored private var peripheral: CBPeripheral?
     @ObservationIgnored private var skipping: UUID?
+    @ObservationIgnored private var startupWrite: LevelWrite?
     /// Exists exactly while notifications are on and polling runs, i.e. while `link == .ready`.
     private struct Session {
         let tx: CBCharacteristic
@@ -84,7 +85,9 @@ final class BikeConnection: NSObject {
     }
 
     func select(_ level: AssistLevel) {
+        startupWrite = nil
         settings.autoAssist = false
+        if guest == nil { settings.lastLevel = level }
         requested = (level, Date())
         send(level.writeFrame)
     }
@@ -139,6 +142,7 @@ final class BikeConnection: NSObject {
     var boostDuration: TimeInterval { autoEco.config.boostDuration }
 
     func selectAuto() {
+        startupWrite = nil
         requested = nil
         autoEco = AutoEco(config: settings.autoEcoConfig)
         settings.autoAssist = true
@@ -190,6 +194,7 @@ final class BikeConnection: NSObject {
     }
 
     private func leave() {
+        startupWrite = nil
         peripheral = nil
         guest = nil
         endSession()
@@ -290,10 +295,12 @@ final class BikeConnection: NSObject {
         let now = Date()
         guard let notifies = session?.assembler.feed(data) else { return }
         for notify in notifies {
+            let rideBefore = recorder.currentRide?.id
             if guest == nil { recorder.record(notify, at: now) }
+            let rideOpened = recorder.currentRide.map { $0.id != rideBefore } ?? false
             guard let poll = Poll(register: notify.register, payloadLength: notify.payload.count) else { continue }
             switch poll {
-            case .stats: Stats(payload: notify.payload).map { handle($0, at: now) }
+            case .stats: Stats(payload: notify.payload).map { handle($0, at: now, rideOpened: rideOpened) }
             case .motor:
                 motor = Motor(payload: notify.payload) ?? motor
                 if guest == nil, let percent = motor?.batteryPercent, percent != lastBatteryPercent {
@@ -311,7 +318,8 @@ final class BikeConnection: NSObject {
         }
     }
 
-    private func handle(_ stats: Stats, at time: Date) {
+    /// `rideOpened` catches a bike that was already on when the link came up.
+    private func handle(_ stats: Stats, at time: Date, rideOpened: Bool) {
         session?.lastStatsAt = time
         session?.unansweredPolls = 0
         let switchedOn = self.stats?.controllerOn == false && stats.controllerOn
@@ -324,12 +332,39 @@ final class BikeConnection: NSObject {
         guard guest == nil else { return }
         if switchedOn { lightUpIfDark(stats, at: time) }
         runAutoPower(stats, at: time)
-        guard settings.autoAssist else { return }
+        if switchedOn || rideOpened { applyStartupMode() }
+        guard settings.autoAssist else {
+            followManualLevel(stats, at: time)
+            return
+        }
         autoEco.config = settings.autoEcoConfig
         switch autoEco.update(stats, at: time) {
         case .write(let level): send(level.writeFrame)
         case .handBack: settings.autoAssist = false
         case nil: break
+        }
+    }
+
+    private func applyStartupMode() {
+        switch settings.startupMode {
+        case .auto: selectAuto()
+        case .lastUsed: if !settings.autoAssist { startupWrite = settings.lastLevel.map(LevelWrite.init) }
+        case .level(let level):
+            settings.autoAssist = false
+            startupWrite = LevelWrite(target: level)
+        }
+    }
+
+    private func followManualLevel(_ stats: Stats, at time: Date) {
+        switch startupWrite?.update(stats, at: time) {
+        case .write:
+            guard let level = startupWrite?.target else { return }
+            requested = (level, time)
+            send(level.writeFrame)
+        case .wait: break
+        case .finished, nil:
+            startupWrite = nil
+            if stats.controllerOn, requested == nil, let level = stats.level, level != settings.lastLevel { settings.lastLevel = level }
         }
     }
 

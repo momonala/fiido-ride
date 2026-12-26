@@ -9,8 +9,7 @@ struct SettingsView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(BikeConnection.self) private var bike
     @Environment(LocationTracker.self) private var location
-    @State private var showingAutoPowerInfo = false
-    @State private var showingAutoEcoInfo = false
+    @State private var info: SettingsInfo?
 
     var body: some View {
         @Bindable var settings = settings
@@ -37,15 +36,10 @@ struct SettingsView: View {
                     HStack {
                         Text("Auto power by proximity")
                             .accessibilityHidden(true)
-                        InfoButton(title: "About auto power") { showingAutoPowerInfo = true }
+                        InfoButton(title: "About auto power") { info = SettingsInfo(topics: [.autoPower]) }
                         Spacer()
                         Toggle("Auto power by proximity", isOn: $settings.autoPower)
                             .labelsHidden()
-                    }
-                    .onChange(of: settings.autoPower) { _, on in
-                        guard on, !settings.autoPowerInfoShown else { return }
-                        settings.autoPowerInfoShown = true
-                        showingAutoPowerInfo = true
                     }
                     if settings.autoPower {
                         LabeledContent("State", value: bike.autoPowerStatus?.label ?? "–")
@@ -68,11 +62,21 @@ struct SettingsView: View {
                 } header: {
                     HStack {
                         Text("Auto-Eco")
-                        InfoButton(title: "About Auto-Eco") { showingAutoEcoInfo = true }
+                        InfoButton(title: "About Auto-Eco") { info = SettingsInfo(topics: [.autoEco]) }
                     }
                 }
 
                 Section("Bike") {
+                    HStack {
+                        Text("Default startup mode")
+                            .accessibilityHidden(true)
+                        InfoButton(title: "About default startup mode") { info = SettingsInfo(topics: [.startupMode]) }
+                        Spacer()
+                        Picker("Default startup mode", selection: $settings.startupMode) {
+                            ForEach(StartupMode.choices, id: \.self) { Text($0.name).tag($0) }
+                        }
+                        .labelsHidden()
+                    }
                     Toggle("Speed Unlock", isOn: speedUnlock)
                         .disabled(bike.stats == nil)
                     Toggle("Light on after dark", isOn: $settings.lightsAfterDark)
@@ -121,8 +125,14 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
-            .sheet(isPresented: $showingAutoPowerInfo) { AutoPowerInfoView() }
-            .sheet(isPresented: $showingAutoEcoInfo) { AutoEcoInfoView() }
+            .sheet(item: $info) {
+                settings.settingsIntroShown = true
+            } content: {
+                SettingsInfoView(topics: $0.topics)
+            }
+            .onAppear {
+                if !settings.settingsIntroShown { info = SettingsInfo(topics: SettingsTopic.allCases) }
+            }
         }
     }
 

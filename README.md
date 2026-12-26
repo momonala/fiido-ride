@@ -68,9 +68,11 @@ flowchart LR
 
 A handlebar display. The big number is speed in km/h, with the clock above it and a short speed trace below it, drawn in the assist mode's colour. Top right, from the top: the Bluetooth link and its signal strength, the phone's battery, the weather (an icon for sun, cloud, rain and so on, the temperature and this hour's chance of rain, as in "6° · 40%"), this ride's distance with today's total ("5 · 15 km"), and the range ("45/71 km": km left until empty, out of the total this charge should give you, km ridden since the charge plus km left). The range row lines up with the bottom of the clock. At the bottom are the assist selector, Auto-Eco, Eco and Normal (long-press for Off, Sport, Turbo and Turbo+), and the bike's battery % (grey when it's the last reading, with the bike off or out of reach). The light is left to the bike's own button and [Light after dark](#light-after-dark). Power is in the top-left corner.
 
-Tap the top-right panel to expand it: the same live values, larger and with titles. It also opens once by itself, after the Auto-Eco introduction on first launch.
+Tap the top-right panel to expand it: the same live values, larger and with titles. A bubble points it out until you first open it.
 
 The battery % is finer than the bars on the bike's own display. It dips under load and recovers at rest, so treat range as an estimate.
+
+The first time you open Settings, a short sheet explains Auto-Eco, auto power and the default startup mode. The info icon next to each one shows its page again.
 
 ### Auto-Eco
 
@@ -95,11 +97,12 @@ stateDiagram-v2
 - **Boost**, for overtaking: double-tap anywhere above the assist selector, except the top-right panel, and you get Normal for 10 seconds at any speed. It starts with a burst of light from the speed; while it runs, lightning crackles out from the centre, thinning as the time runs out.
 - Change level on the bike's own display and Auto-Eco steps aside until you tap Auto-Eco again.
 - With Auto-Eco on, switching the bike on in Sport or Turbo drops it straight to Normal or Eco.
-- Both speeds are set in Settings → Auto-Eco. The info icon there reopens the introduction shown on first launch.
+- **Default startup mode** (Settings → Bike) is set each time the bike switches on: Auto-Eco (the default), Last used, or a fixed level. It also applies when the app connects to a bike that is already on and no ride is being recorded, but never to a bike that isn't yours.
+- Both speeds are set in Settings → Auto-Eco.
 
 ### Auto power
 
-Off by default (Settings → Power). Walk away from the parked bike and it switches off; come back and it switches on. The app judges distance by Bluetooth signal strength, against the "On/off at" setting. Near home, a spot you set in Settings → Power, it waits until you're closer before switching on, so walking past the garage doesn't wake the bike. Turn on Notifications to get one for each switch. The first time you enable auto power, a sheet explains both options; the info icon next to the toggle reopens it. It needs the app running, and iOS can suspend it between rides.
+Off by default (Settings → Power). Walk away from the parked bike and it switches off; come back and it switches on. The app judges distance by Bluetooth signal strength, against the "On/off at" setting. Near home, a spot you set in Settings → Power, it waits until you're closer before switching on, so walking past the garage doesn't wake the bike. Turn on Notifications to get one for each switch. It needs the app running, and iOS can suspend it between rides.
 
 ### Light after dark
 

@@ -6,7 +6,7 @@ import Observation
 @MainActor @Observable
 final class AppSettings {
     private enum Key: String {
-        case autoAssist, thresholdKmh, hysteresisKmh, keepScreenOn, autoPower, autoPowerInfoShown, autoEcoInfoShown, autoPowerNotifications, autoPowerDbm, homeAutoPowerOnDbm, lightsAfterDark, home
+        case autoAssist, thresholdKmh, hysteresisKmh, keepScreenOn, autoPower, statusOpened, settingsIntroShown, autoPowerNotifications, autoPowerDbm, homeAutoPowerOnDbm, lightsAfterDark, home, startupMode, lastLevel
     }
 
     var autoAssist: Bool { didSet { store(autoAssist, .autoAssist) } }
@@ -14,8 +14,8 @@ final class AppSettings {
     var hysteresisKmh: Double { didSet { store(hysteresisKmh, .hysteresisKmh) } }
     var keepScreenOn: Bool { didSet { store(keepScreenOn, .keepScreenOn) } }
     var autoPower: Bool { didSet { store(autoPower, .autoPower) } }
-    var autoPowerInfoShown: Bool { didSet { store(autoPowerInfoShown, .autoPowerInfoShown) } }
-    var autoEcoInfoShown: Bool { didSet { store(autoEcoInfoShown, .autoEcoInfoShown) } }
+    var statusOpened: Bool { didSet { store(statusOpened, .statusOpened) } }
+    var settingsIntroShown: Bool { didSet { store(settingsIntroShown, .settingsIntroShown) } }
     var autoPowerNotifications: Bool { didSet { store(autoPowerNotifications, .autoPowerNotifications) } }
     var autoPowerDbm: Double {
         didSet {
@@ -31,6 +31,9 @@ final class AppSettings {
             if let home { store([home.latitude, home.longitude], .home) } else { defaults.removeObject(forKey: Key.home.rawValue) }
         }
     }
+    var startupMode: StartupMode { didSet { store(startupMode.name, .startupMode) } }
+    /// The level last ridden with Auto off, for `StartupMode.lastUsed`.
+    var lastLevel: AssistLevel? { didSet { lastLevel.map { store(Int($0.rawValue), .lastLevel) } } }
     static let homeRadiusMeters: CLLocationDistance = 100
 
     static let purchaseOdometerKm = kilometres(infoKey: "FiidoPurchaseOdometerKm")
@@ -64,13 +67,15 @@ final class AppSettings {
         hysteresisKmh = defaults.object(forKey: Key.hysteresisKmh.rawValue) as? Double ?? autoEco.hysteresisKmh
         keepScreenOn = defaults.object(forKey: Key.keepScreenOn.rawValue) as? Bool ?? true
         autoPower = defaults.object(forKey: Key.autoPower.rawValue) as? Bool ?? false
-        autoPowerInfoShown = defaults.object(forKey: Key.autoPowerInfoShown.rawValue) as? Bool ?? false
-        autoEcoInfoShown = defaults.object(forKey: Key.autoEcoInfoShown.rawValue) as? Bool ?? false
+        statusOpened = defaults.object(forKey: Key.statusOpened.rawValue) as? Bool ?? false
+        settingsIntroShown = defaults.object(forKey: Key.settingsIntroShown.rawValue) as? Bool ?? false
         autoPowerNotifications = defaults.object(forKey: Key.autoPowerNotifications.rawValue) as? Bool ?? false
         let autoPowerConfig = AutoPowerConfig()
         autoPowerDbm = defaults.object(forKey: Key.autoPowerDbm.rawValue) as? Double ?? autoPowerConfig.thresholdRssi
         homeAutoPowerOnDbm = defaults.object(forKey: Key.homeAutoPowerOnDbm.rawValue) as? Double ?? autoPowerConfig.homeOnRssi
         lightsAfterDark = defaults.object(forKey: Key.lightsAfterDark.rawValue) as? Bool ?? true
+        startupMode = defaults.string(forKey: Key.startupMode.rawValue).flatMap(StartupMode.init(name:)) ?? .auto
+        lastLevel = (defaults.object(forKey: Key.lastLevel.rawValue) as? Int).flatMap { AssistLevel(rawValue: UInt8($0)) }
         home = (defaults.array(forKey: Key.home.rawValue) as? [Double]).flatMap { saved in
             saved.count == 2 ? CLLocationCoordinate2D(latitude: saved[0], longitude: saved[1]) : nil
         }

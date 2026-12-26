@@ -46,9 +46,7 @@ struct RootView: View {
     let pipeline: ClosedRidePipeline
     @Environment(LocationTracker.self) private var location
     @Environment(BikeConnection.self) private var bike
-    @Environment(AppSettings.self) private var settings
     @Environment(\.scenePhase) private var scenePhase
-    @State private var showingAutoEcoInfo = false
 
     var body: some View {
         TabView {
@@ -65,15 +63,7 @@ struct RootView: View {
         } message: {
             Text("\(bike.bikeName ?? "This bike") isn't the bike saved as yours. Rides on it aren't recorded or uploaded.")
         }
-        .sheet(isPresented: $showingAutoEcoInfo) {
-            settings.autoEcoInfoShown = true
-        } content: {
-            AutoEcoInfoView()
-        }
-        .task {
-            location.requestAuthorization()
-            showingAutoEcoInfo = !settings.autoEcoInfoShown
-        }
+        .task { location.requestAuthorization() }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { pipeline.start() }
         }

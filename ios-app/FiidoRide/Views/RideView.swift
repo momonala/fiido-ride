@@ -54,6 +54,7 @@ private struct HUDView: View {
                         .offset(x: Self.columnNudge)
                 }
                 .padding(.top, 12)
+                .zIndex(1)
 
                 Spacer()
                 VStack(spacing: 0) {
@@ -162,16 +163,27 @@ private struct StatusColumn: View {
     @State private var weather: Weather?
     @State private var showingDetails = false
     private static let width: CGFloat = 77
+    private static let hintGap: CGFloat = 6
     private static let rowGap: CGFloat = 4
 
     var body: some View {
-        Button { showingDetails = true } label: { badges }
+        Button(action: open) { badges }
             .buttonStyle(.plain)
             .infoPopover(isPresented: $showingDetails, arrowEdge: .top) {
+                Text("Ride info at a glance").font(.headline)
                 items.environment(\.statusExpanded, true)
             }
             .task { await keepWeatherFresh() }
-            .onChange(of: settings.autoEcoInfoShown) { showingDetails = true }
+            .overlay(alignment: .bottomTrailing) {
+                Color.clear.frame(height: 0).overlay(alignment: .topTrailing) {
+                    if !settings.statusOpened { StatusHint(action: open).padding(.top, Self.hintGap) }
+                }
+            }
+    }
+
+    private func open() {
+        settings.statusOpened = true
+        showingDetails = true
     }
 
     private var badges: some View {
@@ -188,6 +200,32 @@ private struct StatusColumn: View {
             DistanceBadge(startOfToday: Calendar.current.startOfDay(for: context.date))
         }
         RangeBadge(battery: battery)
+    }
+}
+
+/// Points at the status column until it's first opened. Drawn in the screen, so a sheet or alert at launch can't block it.
+private struct StatusHint: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .trailing, spacing: -4) {
+                Image(systemName: "arrowtriangle.up.fill")
+                    .font(.system(size: 16))
+                    .padding(.trailing, 30)
+                Label("Tap for ride info at a glance", systemImage: "hand.tap.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(.white, in: .capsule)
+            }
+            .foregroundStyle(.white)
+            .fixedSize()
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
     }
 }
 
