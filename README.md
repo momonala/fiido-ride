@@ -17,7 +17,7 @@ brew install xcodegen
 ios-app/scripts/deploy.sh
 ```
 
-This regenerates the Xcode project and calls the shared deploy script in `~/code/projects/iOS-App-Deploy` (app id `fiido` in its `config.json`). That script builds a Release, installs it over Wi-Fi and launches it. The install expires after about a year. Nothing redeploys it automatically: a Google Calendar event the day before is the reminder to run this again.
+This runs `ios-deploy run fiido`, from `~/code/projects/iOS-App-Deploy`: it regenerates the Xcode project, builds a Release and installs it over Wi-Fi. Add `--launch` to open the app too. The install expires after about a year; the iOS App Deploy menu bar app warns 30 days before.
 
 For development, `cd ios-app && xcodegen generate && open FiidoRide.xcodeproj`. New Swift files under `FiidoRide/` are picked up automatically (synced folder); only `project.yml` changes need a regenerate.
 
