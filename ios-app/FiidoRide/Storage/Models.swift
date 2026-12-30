@@ -109,10 +109,17 @@ struct RideGroup: Identifiable, Hashable {
 
     var batteryPerKm: Double? { Ride.batteryPerKm(used: batteryUsed, distanceKm: distanceKm) }
 
+    /// `charges` newest first. Nil once the bike has been charged since the last ride.
+    static func currentCharge(_ charges: [RideGroup], battery: Int?) -> RideGroup? {
+        guard let latest = charges.first else { return nil }
+        if let battery, isCharge(from: latest.endBattery, to: battery) { return nil }
+        return latest
+    }
+
     /// `charges` newest first.
     static func chargeRange(_ charges: [RideGroup], battery: Int) -> (leftKm: Double, chargeKm: Double)? {
-        guard let latest = charges.first else { return nil }
-        let current = isCharge(from: latest.endBattery, to: battery) ? nil : latest
+        guard !charges.isEmpty else { return nil }
+        let current = currentCharge(charges, battery: battery)
         guard let perKm = current?.batteryPerKm ?? charges.lazy.compactMap(\.batteryPerKm).first else { return nil }
         let left = Double(battery) / perKm
         return (left, (current?.distanceKm ?? 0) + left)

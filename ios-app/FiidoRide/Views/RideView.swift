@@ -199,7 +199,7 @@ private struct StatusColumn: View {
         PhoneBatteryBadge()
         WeatherBadge(weather: weather)
         TimelineView(.everyMinute) { context in
-            DistanceBadge(startOfToday: Calendar.current.startOfDay(for: context.date))
+            DistanceBadge(startOfToday: Calendar.current.startOfDay(for: context.date), battery: battery)
         }
         RangeBadge(battery: battery)
     }
@@ -393,18 +393,22 @@ extension StatusColumn {
 private struct DistanceBadge: View {
     @Environment(RideRecorder.self) private var recorder
     @Query private var todaysRides: [Ride]
+    @Query(Ride.recent) private var newestFirst: [Ride]
+    let battery: Int?
 
-    init(startOfToday: Date) {
+    init(startOfToday: Date, battery: Int?) {
+        self.battery = battery
         _todaysRides = Query(filter: #Predicate<Ride> { $0.start >= startOfToday })
     }
 
     var body: some View {
         let current = recorder.currentRide
-        let trip = current?.distanceKm ?? 0
-        let today = todaysRides.filter { $0.id != current?.id }.map(\.distanceKm).reduce(0, +) + trip
-        StatusItem(compact: "\(number(trip, digits: 0)) · \(formatted(today, "km", digits: 0))",
-                   lines: [StatusLine(title: "This ride", value: formatted(trip, "km", digits: 1)),
-                           StatusLine(title: "Today", value: formatted(today, "km", digits: 1))]) {
+        let today = todaysRides.filter { $0.id != current?.id }.map(\.distanceKm).reduce(0, +) + (current?.distanceKm ?? 0)
+        let charges = RideGroup.grouping(newestFirst.reversed(), by: .charges)
+        let charge = RideGroup.currentCharge(charges, battery: battery)?.distanceKm ?? 0
+        StatusItem(compact: "\(number(today, digits: 0)) · \(formatted(charge, "km", digits: 0))",
+                   lines: [StatusLine(title: "Today", value: formatted(today, "km", digits: 1)),
+                           StatusLine(title: "This charge", value: formatted(charge, "km", digits: 1))]) {
             Image(systemName: "bicycle")
         }
     }
