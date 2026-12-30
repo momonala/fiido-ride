@@ -41,7 +41,7 @@ struct StatsView: View {
                 }
                 let range = charges(in: period).compactMap(ChargeRange.init).sorted { $0.time < $1.time }
                 if range.count > 1 {
-                    CardSection("Km per charge", icon: "fuelpump.fill") {
+                    CardSection("Range per charge", icon: "fuelpump.fill") {
                         RangeChart(points: range)
                             .frame(height: 160)
                             .padding(.top, 8)
@@ -52,7 +52,7 @@ struct StatsView: View {
                     charge.temperatureC.map { (time: charge.time, celsius: $0, km: charge.km) }
                 }
                 if byTemperature.count > 1 {
-                    CardSection("Km per charge by temperature", icon: "thermometer.medium") {
+                    CardSection("Range per charge by temperature", icon: "thermometer.medium") {
                         TemperatureChart(points: byTemperature)
                             .padding(.top, 8)
                     }
@@ -185,6 +185,7 @@ extension RebuiltRide: Riding {}
 /// Distance up top against the previous period, then a labelled row each for riding and speed, over recorded and
 /// rebuilt rides.
 private struct PeriodSummary: View {
+    @Environment(\.units) private var units
     let period: Period
     /// Recorded and rebuilt, oldest first.
     let all: [any Riding]
@@ -202,10 +203,10 @@ private struct PeriodSummary: View {
                     .contentTransition(.numericText())
             }
             HStack(alignment: .lastTextBaseline, spacing: 6) {
-                Text(number(distanceKm))
+                Text(number(units.distance(km: distanceKm)))
                     .font(.system(size: 40, weight: .bold, design: .rounded))
                     .contentTransition(.numericText(value: distanceKm))
-                Text("km")
+                Text(units.distanceUnit)
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -224,18 +225,18 @@ private struct PeriodSummary: View {
                         Stat("Days", "\(Set(all.map { Calendar.current.startOfDay(for: $0.start) }).count)")
                         Stat("Time", Duration.seconds(duration).formatted(.units(allowed: [.days, .hours], width: .narrow).locale(.posix)))
                         if !climbs.isEmpty {
-                            Stat("Climb", formatted(climbs.reduce(0, +), "m", digits: 0))
+                            Stat("Climb", units.heightText(meters: climbs.reduce(0, +)))
                         }
                     }
                     .gridCellColumns(3)
                 }
                 GridRow {
                     SectionLabel("Speed", icon: "speedometer")
-                    Stat("Average", formatted(duration > 0 ? distanceKm / (duration / 3600) : nil, "km/h"))
+                    Stat("Average", units.speedText(kmh: duration > 0 ? distanceKm / (duration / 3600) : nil))
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Stat("Top", formatted(all.map(\.maxSpeedKmh).max(), "km/h"))
+                    Stat("Top", units.speedText(kmh: all.map(\.maxSpeedKmh).max()))
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Stat("Per ride", formatted(distanceKm / Double(all.count), "km"))
+                    Stat("Per ride", units.distanceText(km: distanceKm / Double(all.count)))
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -258,6 +259,7 @@ private struct PeriodSummary: View {
 
 /// Battery use and the Eco/Normal split, from recorded rides only: rebuilt rides have neither.
 private struct BatterySummary: View {
+    @Environment(\.units) private var units
     let rides: [Ride]
     let charges: [RideGroup]
 
@@ -274,7 +276,7 @@ private struct BatterySummary: View {
                 SectionLabel("Battery", icon: "battery.75percent")
                 Stat("Charges", "\(charges.count { $0.startsAfterCharge })")
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Stat("Full charge", formatted(perKm.map { 100 / $0 }, "km", digits: 0))
+                Stat("Full charge", units.distanceText(km: perKm.map { 100 / $0 }, digits: 0))
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Stat("Cycles", number(Double(batteryUsed) / 100))
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -293,6 +295,7 @@ private struct BatterySummary: View {
 
 /// Distance per day in a month, per month otherwise, with rebuilt rides stacked in a lighter shade.
 private struct DistanceChart: View {
+    @Environment(\.units) private var units
     let period: Period
     let rides: [Ride]
     let rebuilt: [RebuiltRide]
@@ -302,13 +305,13 @@ private struct DistanceChart: View {
         let bars = rides.map { (start: $0.start, km: $0.distanceKm, source: Self.recorded) }
             + rebuilt.map { (start: $0.start, km: $0.distanceKm, source: Self.rebuiltSource) }
         Chart(bars.indices, id: \.self) { index in
-            BarMark(x: .value("Date", bars[index].start, unit: unit), y: .value("km", bars[index].km))
+            BarMark(x: .value("Date", bars[index].start, unit: unit), y: .value("Distance", units.distance(km: bars[index].km)))
                 .foregroundStyle(by: .value("Source", bars[index].source))
         }
         .chartForegroundStyleScale([Self.recorded: Color.accentColor, Self.rebuiltSource: Color.accentColor.opacity(0.4)])
         .chartLegend(rebuilt.isEmpty ? .hidden : .visible)
         .chartXScale(domain: period.interval.map { $0.start...$0.end } ?? chartDomain(bars.map(\.start)))
-        .chartYAxisLabel("km", position: .trailing, alignment: .center)
+        .chartYAxisLabel(units.distanceUnit, position: .trailing, alignment: .center)
     }
 
     private static let recorded = "Recorded"
@@ -341,17 +344,18 @@ private struct ChargeRange: Identifiable {
 
 /// Each charge as a dot, with a straight trend line through them.
 private struct RangeChart: View {
+    @Environment(\.units) private var units
     /// Oldest first.
     let points: [ChargeRange]
 
     var body: some View {
         Chart {
             ForEach(points) {
-                PointMark(x: .value("Date", $0.time), y: .value("km", $0.km))
+                PointMark(x: .value("Date", $0.time), y: .value("Range", units.distance(km: $0.km)))
                     .foregroundStyle(.green)
             }
             if let first = points.first?.time, let last = points.last?.time,
-               let line = TrendLine(points.map { ($0.time.timeIntervalSince(first), $0.km) }) {
+               let line = TrendLine(points.map { ($0.time.timeIntervalSince(first), units.distance(km: $0.km)) }) {
                 ForEach([first, last], id: \.self) { time in
                     LineMark(x: .value("Date", time), y: .value("Trend", line.y(at: time.timeIntervalSince(first))))
                         .foregroundStyle(.green.opacity(0.5))
@@ -360,7 +364,7 @@ private struct RangeChart: View {
             }
         }
         .chartYScale(domain: .automatic(includesZero: false))
-        .chartYAxisLabel("km", position: .trailing, alignment: .center)
+        .chartYAxisLabel(units.distanceUnit, position: .trailing, alignment: .center)
     }
 }
 
@@ -373,22 +377,24 @@ private extension [Ride] {
     }
 }
 
-/// Each charge as a dot at its temperature, with the trend and what each degree is worth in km.
+/// Each charge as a dot at its temperature, with the trend and what each degree is worth in range.
 private struct TemperatureChart: View {
+    @Environment(\.units) private var units
     let points: [(time: Date, celsius: Double, km: Double)]
 
     var body: some View {
-        let celsius = points.map(\.celsius)
-        let line = TrendLine(points.map { ($0.celsius, $0.km) })
+        let shown = points.map { (time: $0.time, degrees: units.temperature(celsius: $0.celsius), range: units.distance(km: $0.km)) }
+        let degrees = shown.map(\.degrees)
+        let line = TrendLine(shown.map { ($0.degrees, $0.range) })
         VStack(alignment: .leading, spacing: 8) {
             Chart {
-                ForEach(points, id: \.time) {
-                    PointMark(x: .value("°C", $0.celsius), y: .value("km", $0.km))
+                ForEach(shown, id: \.time) {
+                    PointMark(x: .value("Temperature", $0.degrees), y: .value("Range", $0.range))
                         .foregroundStyle(.cyan)
                 }
-                if let line, let coldest = celsius.min(), let warmest = celsius.max() {
+                if let line, let coldest = degrees.min(), let warmest = degrees.max() {
                     ForEach([coldest, warmest], id: \.self) { temperature in
-                        LineMark(x: .value("°C", temperature), y: .value("Trend", line.y(at: temperature)))
+                        LineMark(x: .value("Temperature", temperature), y: .value("Trend", line.y(at: temperature)))
                             .foregroundStyle(.cyan.opacity(0.5))
                             .lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 4]))
                     }
@@ -396,11 +402,11 @@ private struct TemperatureChart: View {
             }
             .chartXScale(domain: .automatic(includesZero: false))
             .chartYScale(domain: .automatic(includesZero: false))
-            .chartXAxisLabel("°C", position: .bottom, alignment: .center)
-            .chartYAxisLabel("km", position: .trailing, alignment: .center)
+            .chartXAxisLabel(units.temperatureUnit, position: .bottom, alignment: .center)
+            .chartYAxisLabel(units.distanceUnit, position: .trailing, alignment: .center)
             .frame(height: 160)
             if let line {
-                Text("\(line.slope >= 0 ? "+" : "−")\(number(abs(line.slope))) km for each °C warmer")
+                Text("\(line.slope >= 0 ? "+" : "−")\(number(abs(line.slope))) \(units.distanceUnit) for each \(units.temperatureUnit) warmer")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -453,6 +459,7 @@ private struct PeriodMap: View {
     let open: () -> Void
     @Environment(\.colorScheme) private var colorScheme
     @State private var image: UIImage?
+    @State private var width: CGFloat = 0
 
     var body: some View {
         if (recorded + rebuilt).contains(where: { $0.count > 1 }) {
@@ -464,13 +471,15 @@ private struct PeriodMap: View {
                         Color.clear
                     }
                 }
-                .frame(height: Self.size.height)
+                .frame(maxWidth: .infinity)
+                .frame(height: Self.height)
                 .clipped()
+                .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
                 .contentShape(.rect)
                 .onTapGesture(perform: open)
                 .listRowInsets(EdgeInsets())
             }
-            .task(id: [recorded.map(\.count), rebuilt.map(\.count), [colorScheme == .dark ? 1 : 0]]) {
+            .task(id: [recorded.map(\.count), rebuilt.map(\.count), [colorScheme == .dark ? 1 : 0, Int(width)]]) {
                 image = await snapshot()
             }
         }
@@ -479,6 +488,8 @@ private struct PeriodMap: View {
     /// A still map with the tracks drawn on top: a live `Map` inside this list's nested safe-area insets lays out
     /// in a loop and hangs the app.
     private func snapshot() async -> UIImage? {
+        guard width > 0 else { return nil }
+        let size = CGSize(width: width, height: Self.height)
         let tracks = (rebuilt + recorded).filter { $0.count > 1 }
         let bounds = tracks.joined().reduce(MKMapRect.null) { rect, coordinate in
             let point = MKMapPoint(coordinate)
@@ -488,10 +499,10 @@ private struct PeriodMap: View {
         let options = MKMapSnapshotter.Options()
         let margin = max(bounds.width, bounds.height) * 0.1 + Self.minimumMarginMapPoints
         options.mapRect = bounds.insetBy(dx: -margin, dy: -margin)
-        options.size = Self.size
+        options.size = size
         options.traitCollection = UITraitCollection(userInterfaceStyle: colorScheme == .dark ? .dark : .light)
         guard let snapshot = try? await MKMapSnapshotter(options: options).start() else { return nil }
-        return UIGraphicsImageRenderer(size: Self.size).image { _ in
+        return UIGraphicsImageRenderer(size: size).image { _ in
             snapshot.image.draw(at: .zero)
             for (group, alpha) in [(rebuilt, 0.4), (recorded, 1.0)] {
                 UIColor.systemPurple.withAlphaComponent(alpha).setStroke()
@@ -508,7 +519,7 @@ private struct PeriodMap: View {
         }
     }
 
-    private static let size = CGSize(width: 390, height: 280)
+    private static let height: CGFloat = 280
     private static let minimumMarginMapPoints = 2000.0
 
     static func routes(of rides: [Ride], in context: ModelContext) -> [[CLLocationCoordinate2D]] {

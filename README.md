@@ -66,7 +66,7 @@ flowchart LR
 
 ### Live screen
 
-A handlebar display. The big number is speed in km/h, with the clock above it and a short speed trace below it, drawn in the assist mode's colour. Top right, from the top: the Bluetooth link and its signal strength, the phone's battery, the weather (an icon for sun, cloud, rain and so on, the temperature and this hour's chance of rain, as in "6° · 40%"), today's distance with the distance ridden on this charge ("15 · 26 km"), and the range ("45/71 km": km left until empty, out of the total this charge should give you, km ridden since the charge plus km left). The range row lines up with the bottom of the clock. At the bottom are the assist selector, Auto-Eco, Eco and Normal (long-press for Off, Sport, Turbo and Turbo+), and the bike's battery % (grey when it's the last reading, with the bike off or out of reach). The light is left to the bike's own button and [Light after dark](#light-after-dark). Power is in the top-left corner.
+A handlebar display. The big number is speed in km/h (or mph, see Settings → Display → Units), with the clock above it and a short speed trace below it, drawn in the assist mode's colour. Top right, from the top: the Bluetooth link and its signal strength, the phone's battery, the weather (an icon for sun, cloud, rain and so on, the temperature and this hour's chance of rain, as in "6° · 40%"), today's distance with the distance ridden on this charge ("15 · 26 km"), and the range ("45/71 km": km left until empty, out of the total this charge should give you, km ridden since the charge plus km left). The range row lines up with the bottom of the clock. At the bottom are the assist selector, Auto-Eco, Eco and Normal (long-press for Off, Sport, Turbo and Turbo+), and the bike's battery % (grey when it's the last reading, with the bike off or out of reach). The light is left to the bike's own button and [Light after dark](#light-after-dark). Power is in the top-left corner.
 
 Tap the top-right panel to expand it: the same live values, larger and with titles. A bubble points it out until you first open it.
 
@@ -116,7 +116,7 @@ A ride starts when the bike is switched on and ends a couple of minutes after it
 - the route on a map
 - charts of speed (time spent at each speed per assist level, or speed over time), battery (against distance or time) and altitude. Swipe between chart pages, pinch to zoom along the x axis, double-tap to reset.
 
-The Stats segment totals a month, a year or all time; the arrows step back through earlier months or years. It shows distance against the same stretch of the previous period, rides, days and time ridden, speed, climb, charges, range on a full charge, cycles used and the split of time between Eco and Normal. Below that come a chart of distance per day or month, a map of the period's rides (rebuilt ones lighter; tap it to pan and zoom), then charts of km per charge with a trend line (one dot for each charge that used at least 20% of the battery), the running battery-cycle total from the odometer card and, last, km per charge against the air temperature it was ridden in, with how many km each degree is worth. A charge's temperature is the average over its rides, weighted by distance.
+The Stats segment totals a month, a year or all time; the arrows step back through earlier months or years. It shows distance against the same stretch of the previous period, rides, days and time ridden, speed, climb, charges, range on a full charge, cycles used and the split of time between Eco and Normal. Below that come a chart of distance per day or month, a map of the period's rides (rebuilt ones lighter; tap it to pan and zoom), then charts of range per charge with a trend line (one dot for each charge that used at least 20% of the battery), the running battery-cycle total from the odometer card and, last, range per charge against the air temperature it was ridden in, with how many km each degree is worth. A charge's temperature is the average over its rides, weighted by distance.
 
 Stats also counts rides from before the app, rebuilt from the phone's GPS (see [Rebuilt rides](#rebuilt-rides)). They add to distance, rides, days, time, climb and speed (their top speed comes from GPS, so it's less exact), and show as lighter bars in the distance chart. They have no battery or assist data, so the separate battery card (charges, full charge, cycles and the Eco/Normal split) and the battery charts use recorded rides only. They don't appear in the Rides, Days or Charges lists.
 
@@ -128,7 +128,10 @@ Below that, the card estimates battery cycles: every percent the battery has dis
 
 ### Another bike
 
-The app sticks to the first bike it connects to. Settings → Connection → "Forget bike" drops it and pairs with the next Fiido in range; rides are kept. Keep other C21s out of range while pairing (they advertise even when off), and turn auto power off on someone else's bike.
+On first launch, pick your bike from the list of Fiidos in range; the strongest signal (closest to 0 dBm) is likely the nearest. The app connects only to that one from then on. To use a different bike, open Settings → Connection → Bike → "Change bike" and pick it. The app then asks which it is:
+
+- **Ride without recording**, for someone else's bike: no rides are recorded or uploaded, and Auto-Eco, auto power and the light stay off. "Disconnect", then "Connect", goes back to your own bike.
+- **This is my bike** saves it in place of the old one. Earlier rides are kept, but rides aren't separated by bike.
 
 ### Upload
 
@@ -242,7 +245,7 @@ Incognita names the file after the ride ID, so re-sending a ride is skipped ther
 
 The HUD asks [Open-Meteo](https://open-meteo.com) (free, no account or key) for the current temperature, a weather code and this hour's chance of rain. It refreshes periodically while the Live screen is open, and retries more often until the first answer, using the phone's last known position rounded to 2 decimals (about 1 km) before it leaves the phone. Logic and the code-to-icon mapping are `Weather` in FiidoKit.
 
-Each closed ride also gets the air temperature at its start, from Open-Meteo's historical forecast (`TemperatureHistory` in FiidoKit), which reaches back to 2022, so older rides are filled in too. The request sends where the ride started rounded to 1 decimal (about 10 km), or Berlin for a ride without GPS. A ride whose temperature couldn't be fetched is tried again the next time the app comes to the foreground. Rides uploaded before the app looked temperatures up get theirs on Incognita from its `backfill_fiido_temperature` script, which looks them up the same way.
+Each closed ride also gets the air temperature at its start, from Open-Meteo's historical forecast (`TemperatureHistory` in FiidoKit), which reaches back to 2022, so older rides are filled in too. The request sends where the ride started rounded to 1 decimal (about 10 km). A ride without GPS uses the phone's last known location when the ride began, or has no temperature if there was none. A ride whose temperature couldn't be fetched is tried again the next time the app comes to the foreground. Rides uploaded before the app looked temperatures up get theirs on Incognita from its `backfill_fiido_temperature` script, which looks them up the same way.
 
 ### Background
 
@@ -278,7 +281,7 @@ Tests: `uv run pytest`.
 - **`.env`** (repo root, gitignored): `TRACE_HOST` and `TRACE_API_TOKEN`, as in Quick start. `ios-app/Config.xcconfig` includes it, so the app build picks them up; without them the app doesn't upload. Gotchas: because of that include, use plain `KEY=value` lines only, since a `#` comment line breaks the build, and give a host, not a URL, since `//` starts an xcconfig comment.
 - **In-app settings** are stored in `UserDefaults`; the keys and defaults are in [`AppSettings.swift`](ios-app/FiidoRide/AppSettings.swift). Rule defaults come from FiidoKit ([`AutoEcoConfig`](ios-app/FiidoKit/Sources/FiidoKit/AutoEco.swift), [`AutoPowerConfig`](ios-app/FiidoKit/Sources/FiidoKit/AutoPower.swift)).
 - **Bike-specific values:** `ios-app/Local.xcconfig`, gitignored so they stay out of this public repo:
-  - `BIKE_SERIAL = <number>`. Without it the Serial row is hidden.
+  - `BIKE_SERIAL = <number>`. The Serial row in Settings starts with it and can be edited there.
   - `PURCHASE_ODOMETER_KM` (bike total when you bought it) and `OLD_DISPLAY_KM` (the old display's reading, if the display was ever replaced), for the odometer card: bike total = old display + current display; "Mine" = bike total − purchase reading. Each counts as 0 when unset.
 - **App icon:** the committed icon was made from a bike photo that isn't in the repo. To make one from your own photo, from `ios-app/`: `uv run design/make_icon.py <photo>.png FiidoRide/Assets.xcassets/AppIcon.appiconset/icon-1024.png`.
 

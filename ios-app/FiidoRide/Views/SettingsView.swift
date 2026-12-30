@@ -9,6 +9,7 @@ struct SettingsView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(BikeConnection.self) private var bike
     @Environment(LocationTracker.self) private var location
+    @State private var pairing = false
     @State private var info: SettingsInfo?
 
     var body: some View {
@@ -18,15 +19,15 @@ struct SettingsView: View {
             Form {
                 Section("Connection") {
                     Menu {
-                        if bike.link == .released {
+                        if bike.savedBike == nil {
+                            EmptyView()
+                        } else if bike.link == .released {
                             Button("Connect", systemImage: "link") { bike.connect() }
                         } else {
                             Button("Disconnect", systemImage: "link.badge.minus", role: .destructive) { bike.release() }
                         }
-                        if bike.bikeName != nil {
-                            Button("Switch bike", systemImage: "arrow.left.arrow.right") { bike.switchBike() }
-                                .disabled(bike.isRecording)
-                        }
+                        Button(bike.savedBike == nil ? "Choose bike" : "Change bike", systemImage: "bicycle") { pairing = true }
+                            .disabled(bike.isRecording)
                     } label: {
                         MenuRow(title: "Bike", value: bike.link.label)
                     }
@@ -55,10 +56,12 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    WheelRow(title: "Eco above", selection: $settings.thresholdKmh,
-                             values: stride(from: 10.0, through: 30, by: 1).map { $0 }, unit: "km/h")
+                    WheelRow(title: "Eco above", selection: ecoAbove,
+                             values: Array(stride(from: units.speed(kmh: 10).rounded(), through: units.speed(kmh: 30).rounded(), by: 1)),
+                             unit: units.speedUnit)
                     WheelRow(title: "Normal below", selection: normalBelow,
-                             values: stride(from: 5.0, through: settings.thresholdKmh, by: 0.5).map { $0 }, unit: "km/h", digits: 1)
+                             values: Array(stride(from: units.speed(kmh: 5).rounded(), through: ecoAbove.wrappedValue, by: 0.5)),
+                             unit: units.speedUnit, digits: 1)
                 } header: {
                     HStack {
                         Text("Auto-Eco")
@@ -83,6 +86,9 @@ struct SettingsView: View {
                 }
 
                 Section("Display") {
+                    Picker("Units", selection: $settings.units) {
+                        ForEach(Units.allCases, id: \.self) { Text($0.name).tag($0) }
+                    }
                     Toggle("Keep screen on while riding", isOn: $settings.keepScreenOn)
                 }
 
@@ -104,11 +110,12 @@ struct SettingsView: View {
                 }
 
                 Section("Hardware") {
-                    if let serial = Bundle.main.object(forInfoDictionaryKey: "FiidoBikeSerial") as? String, !serial.isEmpty {
-                        LabeledContent("Serial", value: serial)
-                            .contextMenu {
-                                Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = serial }
-                            }
+                    LabeledContent("Serial") {
+                        TextField("–", text: $settings.serial)
+                            .multilineTextAlignment(.trailing)
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
+                            .submitLabel(.done)
                     }
                     LabeledContent("Display", value: version(.meter))
                     LabeledContent("Controller", value: version(.controller))
@@ -133,14 +140,27 @@ struct SettingsView: View {
             .onAppear {
                 if !settings.settingsIntroShown { info = SettingsInfo(topics: SettingsTopic.allCases) }
             }
+            .scrollDismissesKeyboard(.interactively)
+            .sheet(isPresented: $pairing) { PairingView() }
+        }
+    }
+
+    private var units: Units { settings.units }
+
+    /// Rounded to the wheel's steps, so a speed saved in the other units still lands on a row.
+    private var ecoAbove: Binding<Double> {
+        Binding {
+            units.speed(kmh: settings.thresholdKmh).rounded()
+        } set: {
+            settings.thresholdKmh = units.kmh(speed: $0)
         }
     }
 
     private var normalBelow: Binding<Double> {
         Binding {
-            settings.thresholdKmh - settings.hysteresisKmh
+            (units.speed(kmh: settings.thresholdKmh - settings.hysteresisKmh) * 2).rounded() / 2
         } set: {
-            settings.hysteresisKmh = settings.thresholdKmh - $0
+            settings.hysteresisKmh = max(0, settings.thresholdKmh - units.kmh(speed: $0))
         }
     }
 
@@ -165,6 +185,7 @@ struct SettingsView: View {
 
 /// Bike total split two ways: previous owner vs mine, and old display vs the current one. Then battery cycles.
 private struct OdometerCard: View {
+    @Environment(\.units) private var units
     @Environment(AppSettings.self) private var settings
     @Query(filter: #Predicate<Ride> { !$0.isOpen }, sort: \Ride.start) private var closedRides: [Ride]
     @Query(Self.newestRide) private var latestRide: [Ride]
@@ -176,23 +197,23 @@ private struct OdometerCard: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Mine").font(.caption).foregroundStyle(.secondary)
-                    Text(formatted(displayKm.map { settings.myKm(displayKm: $0) }, "km"))
+                    Text(units.distanceText(km: displayKm.map { settings.myKm(displayKm: $0) }))
                         .font(.system(size: 34, weight: .bold, design: .rounded))
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 0) {
                     Text("Bike total").font(.caption).foregroundStyle(.secondary)
-                    Text(formatted(displayKm.map { settings.bikeTotalKm(displayKm: $0) }, "km"))
+                    Text(units.distanceText(km: displayKm.map { settings.bikeTotalKm(displayKm: $0) }))
                         .font(.title3.weight(.semibold))
                 }
             }
             .monospacedDigit()
 
             if let displayKm {
-                SplitBar(title: "Owner",
+                SplitBar(title: "Owner", text: { units.distanceText(km: $0) },
                          first: ("Before me", AppSettings.purchaseOdometerKm, Color.secondary.opacity(0.4)),
                          second: ("Mine", settings.myKm(displayKm: displayKm), Color.accentColor))
-                SplitBar(title: "Display",
+                SplitBar(title: "Display", text: { units.distanceText(km: $0) },
                          first: ("Old", AppSettings.oldDisplayAtSwapKm, Color.secondary.opacity(0.4)),
                          second: ("Current", displayKm, Color.neonGreen))
             }
@@ -219,12 +240,13 @@ private struct OdometerCard: View {
     }
 
     private var note: String {
-        "Needs \(formatted(CycleEstimate.minimumKm, "km", digits: 0)) of assisted riding to estimate."
+        "Needs \(units.distanceText(km: CycleEstimate.minimumKm, digits: 0)) of assisted riding to estimate."
     }
 }
 
 /// Equivalent full cycles: what recorded rides used, plus every other km on the bike as if ridden in Normal.
 private struct CycleCount: View {
+    @Environment(\.units) private var units
     let estimate: CycleEstimate?
     let note: String
 
@@ -239,17 +261,16 @@ private struct CycleCount: View {
                 Spacer()
                 VStack(alignment: .trailing, spacing: 0) {
                     Text("Full charge").font(.caption).foregroundStyle(.secondary)
-                    Text(estimate.map { "≈ \(formatted(100 / $0.percentPerKm, "km", digits: 0))" } ?? "–")
+                    Text(estimate.map { "≈ \(units.distanceText(km: 100 / $0.percentPerKm, digits: 0))" } ?? "–")
                         .font(.title3.weight(.semibold))
                 }
             }
             .monospacedDigit()
 
             if let estimate {
-                SplitBar(title: "Cycles",
+                SplitBar(title: "Cycles", text: { number($0) },
                          first: ("Estimated", estimate.estimatedCycles, Color.secondary.opacity(0.4)),
-                         second: ("Measured", estimate.measuredCycles, Color.accentColor),
-                         unit: nil)
+                         second: ("Measured", estimate.measuredCycles, Color.accentColor))
             } else {
                 Text(note).font(.caption).foregroundStyle(.secondary)
             }
@@ -259,9 +280,9 @@ private struct CycleCount: View {
 
 private struct SplitBar: View {
     let title: String
+    let text: (Double) -> String
     let first: (name: String, value: Double, color: Color)
     let second: (name: String, value: Double, color: Color)
-    var unit: String? = "km"
 
     var body: some View {
         let total = first.value + second.value
@@ -291,7 +312,7 @@ private struct SplitBar: View {
     private func legend(_ part: (name: String, value: Double, color: Color)) -> some View {
         HStack(spacing: 4) {
             Text(part.name).foregroundStyle(.secondary)
-            Text(unit.map { formatted(part.value, $0) } ?? number(part.value)).fontWeight(.semibold)
+            Text(text(part.value)).fontWeight(.semibold)
         }
     }
 }

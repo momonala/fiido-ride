@@ -23,6 +23,7 @@ struct RideView: View {
 }
 
 private struct HUDView: View {
+    @Environment(\.units) private var units
     @Environment(BikeConnection.self) private var bike
     @State private var topSafeArea: CGFloat = 0
     @State private var boosts = 0
@@ -45,7 +46,7 @@ private struct HUDView: View {
         VStack(spacing: 12) {
             VStack(spacing: 12) {
                 TimelineView(.everyMinute) { context in
-                    Text(context.date, format: .dateTime.hour().minute())
+                    Text(context.date, format: .dateTime.hour(.defaultDigits(amPM: .omitted)).minute())
                         .font(.system(size: 58, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                 }
@@ -59,7 +60,7 @@ private struct HUDView: View {
 
                 Spacer()
                 VStack(spacing: 0) {
-                    Text(stats.map { String(Int($0.speedKmh.rounded())) } ?? "–")
+                    Text(stats.map { String(Int(units.speed(kmh: $0.speedKmh).rounded())) } ?? "–")
                         .font(.system(size: 150, weight: .bold, design: .rounded))
                         .monospacedDigit()
                         .contentTransition(.numericText(value: stats?.speedKmh ?? 0))
@@ -76,7 +77,7 @@ private struct HUDView: View {
                             SpringKeyframe(1, duration: 0.3)
                         }
                         .overlay(alignment: Alignment(horizontal: .trailing, vertical: .lastTextBaseline)) {
-                            Text("km/h")
+                            Text(units.speedUnit)
                                 .font(.title3.weight(.medium))
                                 .foregroundStyle(.secondary)
                                 .fixedSize()
@@ -335,11 +336,12 @@ private struct StatusItem<Icon: View>: View {
 }
 
 private struct WeatherBadge: View {
+    @Environment(\.units) private var units
     @Environment(\.statusExpanded) private var expanded
     let weather: Weather?
 
     var body: some View {
-        let temperature = weather.map { weather in "\(Int(weather.temperatureC.rounded()))°" } ?? "–"
+        let temperature = weather.map { weather in "\(Int(units.temperature(celsius: weather.temperatureC).rounded()))°" } ?? "–"
         let rain = weather?.rainChancePercent.map { "\($0)%" }
         StatusItem(compact: rain.map { "\(temperature) · \($0)" } ?? temperature,
                    lines: [StatusLine(title: "Temperature", value: temperature),
@@ -391,6 +393,7 @@ extension StatusColumn {
 }
 
 private struct DistanceBadge: View {
+    @Environment(\.units) private var units
     @Environment(RideRecorder.self) private var recorder
     @Query private var todaysRides: [Ride]
     @Query(Ride.recent) private var newestFirst: [Ride]
@@ -406,9 +409,9 @@ private struct DistanceBadge: View {
         let today = todaysRides.filter { $0.id != current?.id }.map(\.distanceKm).reduce(0, +) + (current?.distanceKm ?? 0)
         let charges = RideGroup.grouping(newestFirst.reversed(), by: .charges)
         let charge = RideGroup.currentCharge(charges, battery: battery)?.distanceKm ?? 0
-        StatusItem(compact: "\(number(today, digits: 0)) · \(formatted(charge, "km", digits: 0))",
-                   lines: [StatusLine(title: "Today", value: formatted(today, "km", digits: 1)),
-                           StatusLine(title: "This charge", value: formatted(charge, "km", digits: 1))]) {
+        StatusItem(compact: "\(number(units.distance(km: today), digits: 0)) · \(units.distanceText(km: charge, digits: 0))",
+                   lines: [StatusLine(title: "Today", value: units.distanceText(km: today, digits: 1)),
+                           StatusLine(title: "This charge", value: units.distanceText(km: charge, digits: 1))]) {
             Image(systemName: "bicycle")
         }
     }
@@ -416,15 +419,16 @@ private struct DistanceBadge: View {
 
 /// Km left on the battery, then the total this charge should give.
 private struct RangeBadge: View {
+    @Environment(\.units) private var units
     let battery: Int?
     @Query(Ride.recent) private var newestFirst: [Ride]
 
     var body: some View {
         let charges = RideGroup.grouping(newestFirst.reversed(), by: .charges)
         let range = battery.flatMap { RideGroup.chargeRange(charges, battery: $0) }
-        StatusItem(compact: range.map { "\(number($0.leftKm, digits: 0))/\(formatted($0.chargeKm, "km", digits: 0))" } ?? "–",
-                   lines: [StatusLine(title: "Range left", value: formatted(range?.leftKm, "km", digits: 0)),
-                           StatusLine(title: "This charge in total", value: formatted(range?.chargeKm, "km", digits: 0))]) {
+        StatusItem(compact: range.map { "\(number(units.distance(km: $0.leftKm), digits: 0))/\(units.distanceText(km: $0.chargeKm, digits: 0))" } ?? "–",
+                   lines: [StatusLine(title: "Range left", value: units.distanceText(km: range?.leftKm, digits: 0)),
+                           StatusLine(title: "This charge in total", value: units.distanceText(km: range?.chargeKm, digits: 0))]) {
             Image(systemName: "fuelpump.fill")
         }
     }

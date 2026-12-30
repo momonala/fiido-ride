@@ -6,7 +6,7 @@ import Observation
 @MainActor @Observable
 final class AppSettings {
     private enum Key: String {
-        case autoAssist, thresholdKmh, hysteresisKmh, keepScreenOn, autoPower, statusOpened, settingsIntroShown, autoPowerNotifications, autoPowerDbm, homeAutoPowerOnDbm, lightsAfterDark, home, startupMode, lastLevel
+        case autoAssist, thresholdKmh, hysteresisKmh, keepScreenOn, autoPower, statusOpened, settingsIntroShown, autoPowerNotifications, autoPowerDbm, homeAutoPowerOnDbm, lightsAfterDark, home, serial, units, startupMode, lastLevel
     }
 
     var autoAssist: Bool { didSet { store(autoAssist, .autoAssist) } }
@@ -31,6 +31,8 @@ final class AppSettings {
             if let home { store([home.latitude, home.longitude], .home) } else { defaults.removeObject(forKey: Key.home.rawValue) }
         }
     }
+    var serial: String { didSet { store(serial, .serial) } }
+    var units: Units { didSet { store(units.rawValue, .units) } }
     var startupMode: StartupMode { didSet { store(startupMode.name, .startupMode) } }
     /// The level last ridden with Auto off, for `StartupMode.lastUsed`.
     var lastLevel: AssistLevel? { didSet { lastLevel.map { store(Int($0.rawValue), .lastLevel) } } }
@@ -74,6 +76,8 @@ final class AppSettings {
         autoPowerDbm = defaults.object(forKey: Key.autoPowerDbm.rawValue) as? Double ?? autoPowerConfig.thresholdRssi
         homeAutoPowerOnDbm = defaults.object(forKey: Key.homeAutoPowerOnDbm.rawValue) as? Double ?? autoPowerConfig.homeOnRssi
         lightsAfterDark = defaults.object(forKey: Key.lightsAfterDark.rawValue) as? Bool ?? true
+        serial = defaults.string(forKey: Key.serial.rawValue) ?? Bundle.main.object(forInfoDictionaryKey: "FiidoBikeSerial") as? String ?? ""
+        units = defaults.string(forKey: Key.units.rawValue).flatMap(Units.init(rawValue:)) ?? Units(locale: .current)
         startupMode = defaults.string(forKey: Key.startupMode.rawValue).flatMap(StartupMode.init(name:)) ?? .auto
         lastLevel = (defaults.object(forKey: Key.lastLevel.rawValue) as? Int).flatMap { AssistLevel(rawValue: UInt8($0)) }
         home = (defaults.array(forKey: Key.home.rawValue) as? [Double]).flatMap { saved in

@@ -18,6 +18,9 @@ final class Ride {
     var uploadedAt: Date?
     /// A ride without GPS: Incognita's `/dump` can't take it.
     var uploadSkipped = false
+    /// The phone's last known place when the ride opened, for the temperature of a ride without GPS.
+    var startLatitude: Double?
+    var startLongitude: Double?
     /// Set together once the ride is closed, by `RideSummarizer`. Km in Eco and in Normal or above.
     var ecoKm: Double?
     var normalKm: Double?

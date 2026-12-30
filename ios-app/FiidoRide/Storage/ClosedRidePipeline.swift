@@ -20,7 +20,10 @@ actor RideSummarizer {
     func fillTemperatures() async throws {
         let rides = try modelContext.fetch(FetchDescriptor<Ride>(
             predicate: #Predicate { !$0.isOpen && $0.temperatureC == nil }, sortBy: [SortDescriptor(\.start)]))
-        let byPlace = try Dictionary(grouping: rides) { try startPlace(of: $0) }
+        var byPlace: [Place: [Ride]] = [:]
+        for ride in rides {
+            if let place = try startPlace(of: ride) { byPlace[place, default: []].append(ride) }
+        }
         for (place, rides) in byPlace {
             guard let first = rides.first?.start, let last = rides.last?.start else { continue }
             var request = URLRequest(url: TemperatureHistory.url(latitude: place.latitude, longitude: place.longitude,
@@ -33,12 +36,15 @@ actor RideSummarizer {
         }
     }
 
-    private func startPlace(of ride: Ride) throws -> Place {
+    /// The first GPS fix, else where the phone last knew it was; nil without either.
+    private func startPlace(of ride: Ride) throws -> Place? {
         let id = ride.id
         var firstFix = FetchDescriptor<LocationPoint>(predicate: #Predicate { $0.rideID == id }, sortBy: [SortDescriptor(\.time)])
         firstFix.fetchLimit = 1
-        guard let point = try modelContext.fetch(firstFix).first else { return Self.placeWithoutGPS }
-        return Place(latitude: (point.latitude * 10).rounded() / 10, longitude: (point.longitude * 10).rounded() / 10)
+        let point = try modelContext.fetch(firstFix).first
+        guard let latitude = point?.latitude ?? ride.startLatitude,
+              let longitude = point?.longitude ?? ride.startLongitude else { return nil }
+        return Place(latitude: (latitude * 10).rounded() / 10, longitude: (longitude * 10).rounded() / 10)
     }
 
     private struct Place: Hashable {
@@ -46,8 +52,6 @@ actor RideSummarizer {
         let longitude: Double
     }
 
-    /// Berlin.
-    private static let placeWithoutGPS = Place(latitude: 52.5, longitude: 13.4)
     private static let requestTimeoutSeconds: TimeInterval = 30
 
     private func summarize(_ ride: Ride) throws {

@@ -68,6 +68,9 @@ final class RideRecorder {
             if time.timeIntervalSince(lastActive) > idleTimeout { close(ride, at: lastActive) }
         } else if stats.controllerOn {
             let ride = Ride(start: time, odometerKm: stats.totalKm, battery: 0)
+            let place = location.lastKnown?.coordinate
+            ride.startLatitude = place?.latitude
+            ride.startLongitude = place?.longitude
             startBatteryPending = true
             context.insert(ride)
             currentRide = ride

@@ -44,6 +44,7 @@ extension BikeConnection.Link {
     var label: String {
         switch self {
         case .bluetoothOff: "Bluetooth off"
+        case .unpaired: "No bike"
         case .searching: "Searching"
         case .connecting: "Connecting"
         case .ready: "Connected"
@@ -206,6 +207,24 @@ struct ShareSheet: UIViewControllerRepresentable {
 func formatted(_ value: Double?, _ unit: String, digits: Int = 1) -> String {
     guard let value else { return "–" }
     return "\(number(value, digits: digits)) \(unit)"
+}
+
+extension EnvironmentValues {
+    @Entry var units = Units.metric
+}
+
+extension Units {
+    func distanceText(km: Double?, digits: Int = 1) -> String {
+        formatted(km.map { distance(km: $0) }, distanceUnit, digits: digits)
+    }
+
+    func speedText(kmh: Double?) -> String {
+        formatted(kmh.map { speed(kmh: $0) }, speedUnit)
+    }
+
+    func heightText(meters: Double) -> String {
+        formatted(height(meters: meters), heightUnit, digits: 0)
+    }
 }
 
 func number(_ value: Double, digits: Int = 1) -> String {

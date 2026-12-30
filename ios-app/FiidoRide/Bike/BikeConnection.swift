@@ -7,17 +7,22 @@ import UserNotifications
 @MainActor @Observable
 final class BikeConnection: NSObject {
     enum Link: Equatable {
-        case bluetoothOff, searching, connecting, ready, released
+        case bluetoothOff, unpaired, searching, connecting, ready, released
     }
 
-    /// A bike other than the one saved as mine: nothing is recorded and nothing runs on its own while connected.
-    enum Guest {
-        case asking, riding
+    struct NearbyBike: Identifiable {
+        let id: UUID
+        let name: String
+        let signalDbm: Double
     }
 
     private(set) var link: Link = .searching
     private(set) var bikeName: String?
-    private(set) var guest: Guest?
+    /// On a bike other than the saved one: nothing is recorded and nothing runs on its own.
+    private(set) var ridingAsGuest = false
+    /// Bikes in range while pairing, in the order they were found.
+    private(set) var nearby: [NearbyBike] = []
+    private(set) var savedBike = UserDefaults.standard.string(forKey: BikeConnection.savedBikeKey).flatMap(UUID.init(uuidString:))
     private(set) var stats: Stats?
     private(set) var motor: Motor?
     private(set) var lastBatteryPercent = UserDefaults.standard.object(forKey: BikeConnection.batteryKey) as? Int
@@ -33,7 +38,8 @@ final class BikeConnection: NSObject {
     @ObservationIgnored private let location: LocationTracker
     @ObservationIgnored private var central: CBCentralManager!
     @ObservationIgnored private var peripheral: CBPeripheral?
-    @ObservationIgnored private var skipping: UUID?
+    @ObservationIgnored private var candidates: [UUID: CBPeripheral] = [:]
+    @ObservationIgnored private var pairing = false
     @ObservationIgnored private var startupWrite: LevelWrite?
     /// Exists exactly while notifications are on and polling runs, i.e. while `link == .ready`.
     private struct Session {
@@ -54,7 +60,7 @@ final class BikeConnection: NSObject {
     private static let service = CBUUID(string: "00010203-0405-0607-0809-0A0B0C0DFFE0")
     private static let rxCharacteristic = CBUUID(string: "00010203-0405-0607-0809-0A0B0C0DFFE1")
     private static let txCharacteristic = CBUUID(string: "00010203-0405-0607-0809-0A0B0C0DFFE2")
-    private static let myBikeKey = "bikeIdentifier"
+    private static let savedBikeKey = "bikeIdentifier"
     private static let batteryKey = "lastBatteryPercent"
     static let ridingPollInterval: TimeInterval = 1
     private static let idlePollInterval: TimeInterval = 5
@@ -87,7 +93,7 @@ final class BikeConnection: NSObject {
     func select(_ level: AssistLevel) {
         startupWrite = nil
         settings.autoAssist = false
-        if guest == nil { settings.lastLevel = level }
+        if !ridingAsGuest { settings.lastLevel = level }
         requested = (level, Date())
         send(level.writeFrame)
     }
@@ -130,7 +136,7 @@ final class BikeConnection: NSObject {
 
     /// Only in Auto with the bike on: Normal for a few seconds, then back to the speed rule. True when a boost started.
     func boost() -> Bool {
-        guard guest == nil, settings.autoAssist, link == .ready, stats?.controllerOn == true else { return false }
+        guard !ridingAsGuest, settings.autoAssist, link == .ready, stats?.controllerOn == true else { return false }
         if case .write(let level)? = autoEco.boost(at: Date()) {
             requested = (level, Date())
             send(level.writeFrame)
@@ -157,46 +163,70 @@ final class BikeConnection: NSObject {
         link = .released
         central.stopScan()
         if let peripheral { central.cancelPeripheralConnection(peripheral) }
-        if guest != nil { leave() }
+        if ridingAsGuest { leave() }
     }
 
     var isRecording: Bool { recorder.currentRide != nil }
 
     /// The display's odometer, only while connected to my bike.
-    var myOdometerKm: Double? { guest == nil ? stats?.totalKm : nil }
+    var myOdometerKm: Double? { ridingAsGuest ? nil : stats?.totalKm }
 
-    /// Leaves this bike and connects to the next Fiido found, skipping this one.
-    func switchBike() {
+    func startPairing() {
+        pairing = true
+        nearby = []
+        candidates = [:]
+        scanForPairing()
+    }
+
+    func stopPairing() {
+        pairing = false
+        nearby = []
+        candidates = [:]
         central.stopScan()
+        if peripheral == nil { connectKnownOrScan() }
+    }
+
+    func pair(_ id: UUID) {
+        if id != savedBike {
+            savedBike = id
+            UserDefaults.standard.set(id.uuidString, forKey: Self.savedBikeKey)
+            UserDefaults.standard.removeObject(forKey: Self.batteryKey)
+            lastBatteryPercent = nil
+        }
+        connect(to: id)
+    }
+
+    func connect(to id: UUID) {
+        guard id != peripheral?.identifier else {
+            connect()
+            return
+        }
+        guard let chosen = candidates[id] else { return }
         let left = peripheral
         leave()
         if let left { central.cancelPeripheralConnection(left) }
-        skipping = left?.identifier
-        link = .searching
+        attach(chosen)
+        link = .connecting
+        central.connect(chosen)
+    }
+
+    private func scanForPairing() {
         guard central.state == .poweredOn else { return }
-        central.scanForPeripherals(withServices: [Self.advertisedService])
+        central.scanForPeripherals(withServices: [Self.advertisedService],
+                                   options: [CBCentralManagerScanOptionAllowDuplicatesKey: true])
     }
 
-    func rideAsGuest() {
-        guest = .riding
-    }
-
-    func makeMine() {
-        guard let peripheral else { return }
-        UserDefaults.standard.set(peripheral.identifier.uuidString, forKey: Self.myBikeKey)
-        UserDefaults.standard.removeObject(forKey: Self.batteryKey)
-        lastBatteryPercent = nil
-        guest = nil
-    }
-
-    private static var myBike: UUID? {
-        UserDefaults.standard.string(forKey: myBikeKey).flatMap(UUID.init(uuidString:))
+    private func listNearby(_ peripheral: CBPeripheral, signalDbm: Double) {
+        guard signalDbm < 0 else { return }
+        candidates[peripheral.identifier] = peripheral
+        let bike = NearbyBike(id: peripheral.identifier, name: peripheral.name ?? "Fiido", signalDbm: signalDbm)
+        if let index = nearby.firstIndex(where: { $0.id == bike.id }) { nearby[index] = bike } else { nearby.append(bike) }
     }
 
     private func leave() {
         startupWrite = nil
         peripheral = nil
-        guest = nil
+        ridingAsGuest = false
         endSession()
         bikeName = nil
         speedLimit = nil
@@ -207,9 +237,11 @@ final class BikeConnection: NSObject {
 
     private func connectKnownOrScan() {
         guard central.state == .poweredOn, link != .released else { return }
-        if peripheral == nil, let mine = Self.myBike {
-            peripheral = central.retrievePeripherals(withIdentifiers: [mine]).first
+        guard let savedBike else {
+            link = .unpaired
+            return
         }
+        if peripheral == nil { peripheral = central.retrievePeripherals(withIdentifiers: [savedBike]).first }
         if let peripheral {
             attach(peripheral)
             if peripheral.state == .connected {
@@ -225,9 +257,7 @@ final class BikeConnection: NSObject {
     }
 
     private func attach(_ peripheral: CBPeripheral) {
-        if peripheral != self.peripheral {
-            guest = peripheral.identifier == Self.myBike ? nil : .asking
-        }
+        ridingAsGuest = peripheral.identifier != savedBike
         self.peripheral = peripheral
         peripheral.delegate = self
         bikeName = peripheral.name
@@ -296,14 +326,14 @@ final class BikeConnection: NSObject {
         guard let notifies = session?.assembler.feed(data) else { return }
         for notify in notifies {
             let rideBefore = recorder.currentRide?.id
-            if guest == nil { recorder.record(notify, at: now) }
+            if !ridingAsGuest { recorder.record(notify, at: now) }
             let rideOpened = recorder.currentRide.map { $0.id != rideBefore } ?? false
             guard let poll = Poll(register: notify.register, payloadLength: notify.payload.count) else { continue }
             switch poll {
             case .stats: Stats(payload: notify.payload).map { handle($0, at: now, rideOpened: rideOpened) }
             case .motor:
                 motor = Motor(payload: notify.payload) ?? motor
-                if guest == nil, let percent = motor?.batteryPercent, percent != lastBatteryPercent {
+                if !ridingAsGuest, let percent = motor?.batteryPercent, percent != lastBatteryPercent {
                     lastBatteryPercent = percent
                     UserDefaults.standard.set(percent, forKey: Self.batteryKey)
                 }
@@ -329,7 +359,7 @@ final class BikeConnection: NSObject {
         if let requestedPower, time.timeIntervalSince(requestedPower.at) >= Self.requestDisplayTime {
             self.requestedPower = nil
         }
-        guard guest == nil else { return }
+        guard !ridingAsGuest else { return }
         if switchedOn { lightUpIfDark(stats, at: time) }
         runAutoPower(stats, at: time)
         if switchedOn || rideOpened { applyStartupMode() }
@@ -368,7 +398,7 @@ final class BikeConnection: NSObject {
         }
     }
 
-    var autoPowerStatus: AutoPower.Status? { guest == nil && settings.autoPower && link == .ready ? autoPower.status : nil }
+    var autoPowerStatus: AutoPower.Status? { !ridingAsGuest && settings.autoPower && link == .ready ? autoPower.status : nil }
 
     private func runAutoPower(_ stats: Stats, at time: Date) {
         guard settings.autoPower else {
@@ -418,6 +448,7 @@ extension BikeConnection: CBCentralManagerDelegate {
             if central.state == .poweredOn {
                 if link == .bluetoothOff { link = .searching }
                 connectKnownOrScan()
+                if pairing { scanForPairing() }
             } else {
                 endSession()
                 if link != .released { link = .bluetoothOff }
@@ -428,16 +459,19 @@ extension BikeConnection: CBCentralManagerDelegate {
     nonisolated func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
         nonisolated(unsafe) let restored = (dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral])?.first
         MainActor.assumeIsolated {
-            restored.map(attach)
+            if let restored, restored.identifier == savedBike { attach(restored) }
         }
     }
 
     nonisolated func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
                                     advertisementData: [String: Any], rssi RSSI: NSNumber) {
         MainActor.assumeIsolated {
-            guard peripheral.identifier != skipping else { return }
+            if pairing {
+                listNearby(peripheral, signalDbm: RSSI.doubleValue)
+                return
+            }
+            guard peripheral.identifier == savedBike else { return }
             central.stopScan()
-            skipping = nil
             attach(peripheral)
             link = .connecting
             central.connect(peripheral)

@@ -90,6 +90,7 @@ struct RidesView: View {
 }
 
 private struct GroupRow: View {
+    @Environment(\.units) private var units
     let group: RideGroup
     @ScaledMetric(relativeTo: .subheadline) private var figureSize = 13.5
 
@@ -114,13 +115,13 @@ private struct GroupRow: View {
                 }
             }
             HStack(spacing: 0) {
-                RowFigure(formatted(group.distanceKm, "km"), icon: "point.topleft.down.to.point.bottomright.curvepath", width: 74)
+                RowFigure(units.distanceText(km: group.distanceKm), icon: "point.topleft.down.to.point.bottomright.curvepath", width: 74)
                 Spacer(minLength: 4)
                 RowFigure(Duration.seconds(group.duration).formatted(.time(pattern: .hourMinute)), icon: "clock", width: 50)
                 Spacer(minLength: 4)
                 RowFigure("\(group.batteryUsed)%", icon: "battery.50percent", width: 58)
                 Spacer(minLength: 4)
-                RowFigure(formatted(group.batteryPerKm.map { 100 / $0 }, "km", digits: 0), icon: "fuelpump.fill", width: 60)
+                RowFigure(units.distanceText(km: group.batteryPerKm.map { 100 / $0 }, digits: 0), icon: "fuelpump.fill", width: 60)
                 if group.kind != .rides {
                     Spacer(minLength: 4)
                     RowFigure("\(group.rides.count)", icon: "bicycle", width: 34)
@@ -169,6 +170,7 @@ private extension RideGroup {
 
 /// Distance up top, then a labelled row each for speed, elevation, battery and assist.
 private struct RideSummary: View {
+    @Environment(\.units) private var units
     let group: RideGroup
     let timeInLevel: [(level: AssistLevel, seconds: Double)]
     let elevations: [Elevation]
@@ -176,11 +178,11 @@ private struct RideSummary: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .lastTextBaseline, spacing: 6) {
-                Text(number(group.distanceKm))
+                Text(number(units.distance(km: group.distanceKm)))
                     .font(.system(size: 40, weight: .bold, design: .rounded))
                     .contentTransition(.numericText(value: group.distanceKm))
                     .animation(.smooth(duration: 0.25), value: group.distanceKm)
-                Text("km")
+                Text(units.distanceUnit)
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -197,21 +199,21 @@ private struct RideSummary: View {
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 14) {
                 GridRow {
                     SectionLabel("Speed", icon: "speedometer")
-                    Stat("Average", formatted(averageSpeed, "km/h"))
-                    Stat("Top", formatted(group.maxSpeedKmh, "km/h"))
+                    Stat("Average", units.speedText(kmh: averageSpeed))
+                    Stat("Top", units.speedText(kmh: group.maxSpeedKmh))
                 }
                 if !elevations.isEmpty {
                     GridRow {
                         SectionLabel("Elevation", icon: "mountain.2")
-                        Stat("Climb", formatted(elevations.map(\.climbMeters).reduce(0, +), "m", digits: 0))
-                        Stat("Descent", formatted(elevations.map(\.descentMeters).reduce(0, +), "m", digits: 0))
+                        Stat("Climb", units.heightText(meters: elevations.map(\.climbMeters).reduce(0, +)))
+                        Stat("Descent", units.heightText(meters: elevations.map(\.descentMeters).reduce(0, +)))
                     }
                 }
                 GridRow {
                     SectionLabel("Battery", icon: "battery.75percent")
                     Stat("Used", "\(group.batteryUsed)%")
-                    Stat("Per km", formatted(group.batteryPerKm, "%"))
-                    Stat("Full charge", formatted(group.batteryPerKm.map { 100 / $0 }, "km", digits: 0))
+                    Stat("Per \(units.distanceUnit)", formatted(group.batteryPerKm.map { units.perUnit(perKm: $0) }, "%"))
+                    Stat("Full charge", units.distanceText(km: group.batteryPerKm.map { 100 / $0 }, digits: 0))
                 }
                 if group.kind == .rides {
                     GridRow {
@@ -382,6 +384,7 @@ struct LevelSplit: View {
 }
 
 private struct SpeedOverTime: View {
+    @Environment(\.units) private var units
     let runs: [(level: AssistLevel?, samples: [RideSample])]
     let thresholdKmh: Double
 
@@ -389,17 +392,17 @@ private struct SpeedOverTime: View {
         Chart {
             ForEach(runs.indices, id: \.self) { run in
                 ForEach(runs[run].samples) {
-                    LineMark(x: .value("Time", $0.time), y: .value("km/h", $0.speedKmh), series: .value("Run", run))
+                    LineMark(x: .value("Time", $0.time), y: .value("Speed", units.speed(kmh: $0.speedKmh)), series: .value("Run", run))
                         .interpolationMethod(.monotone)
                         .foregroundStyle(runs[run].level?.color ?? .gray)
                 }
             }
-            RuleMark(y: .value("Eco above", thresholdKmh))
+            RuleMark(y: .value("Eco above", units.speed(kmh: thresholdKmh)))
                 .foregroundStyle(.purple)
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
         }
         .chartXAxisLabel("Time", position: .bottom, alignment: .center)
-        .chartYAxisLabel("km/h", position: .trailing, alignment: .center)
+        .chartYAxisLabel(units.speedUnit, position: .trailing, alignment: .center)
         .pinchZoom(xLength: timeSpan(runs.flatMap(\.samples).map(\.time)))
     }
 }
@@ -452,21 +455,23 @@ private extension View {
 
 /// Battery % against distance from the start of the group.
 private struct BatteryChart: View {
+    @Environment(\.units) private var units
     let samples: [RideSample]
 
     var body: some View {
         Chart(samples) { sample in
-            LineMark(x: .value("km", sample.distanceKm), y: .value("%", sample.battery),
+            LineMark(x: .value("Distance", units.distance(km: sample.distanceKm)), y: .value("%", sample.battery),
                      series: .value("Ride", sample.rideID.uuidString))
         }
         .chartYScale(domain: 0...100)
-        .chartXAxisLabel("km", position: .bottom, alignment: .center)
+        .chartXAxisLabel(units.distanceUnit, position: .bottom, alignment: .center)
         .chartYAxisLabel("%", position: .trailing, alignment: .center)
-        .pinchZoom(xLength: samples.map(\.distanceKm).max() ?? 0)
+        .pinchZoom(xLength: units.distance(km: samples.map(\.distanceKm).max() ?? 0))
     }
 }
 
 private struct SpeedDensity: View {
+    @Environment(\.units) private var units
     let points: [DensityPoint]
     let thresholdKmh: Double
 
@@ -474,21 +479,21 @@ private struct SpeedDensity: View {
         let levels = AssistLevel.allCases.filter { level in points.contains { $0.level == level } }
         Chart {
             ForEach(points) { point in
-                AreaMark(x: .value("km/h", point.kmh), y: .value("min per km/h", point.minutesPerKmh), stacking: .unstacked)
+                AreaMark(x: .value("Speed", units.speed(kmh: point.kmh)), y: .value("Time", units.perUnit(perKm: point.minutesPerKmh)), stacking: .unstacked)
                     .foregroundStyle(by: .value("Level", point.level.name))
                     .opacity(0.2)
-                LineMark(x: .value("km/h", point.kmh), y: .value("min per km/h", point.minutesPerKmh))
+                LineMark(x: .value("Speed", units.speed(kmh: point.kmh)), y: .value("Time", units.perUnit(perKm: point.minutesPerKmh)))
                     .foregroundStyle(by: .value("Level", point.level.name))
             }
-            RuleMark(x: .value("Eco above", thresholdKmh))
+            RuleMark(x: .value("Eco above", units.speed(kmh: thresholdKmh)))
                 .foregroundStyle(.purple)
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
         }
         .chartForegroundStyleScale(domain: levels.map(\.name), range: levels.map(\.color))
         .chartLegend(.hidden)
-        .chartXAxisLabel("km/h", position: .bottom, alignment: .center)
-        .chartYAxisLabel("min per km/h", position: .trailing, alignment: .center)
-        .pinchZoom(xLength: points.map(\.kmh).max() ?? 0)
+        .chartXAxisLabel(units.speedUnit, position: .bottom, alignment: .center)
+        .chartYAxisLabel("min per \(units.speedUnit)", position: .trailing, alignment: .center)
+        .pinchZoom(xLength: units.speed(kmh: points.map(\.kmh).max() ?? 0))
     }
 }
 
@@ -537,6 +542,7 @@ struct RideDetailView: View {
     let group: RideGroup
     @Environment(\.modelContext) private var context
     @Environment(AppSettings.self) private var settings
+    @Environment(\.units) private var units
     @State private var samples: [RideSample] = []
     @State private var routes: [[CLLocationCoordinate2D]] = []
     @State private var timeInLevel: [(level: AssistLevel, seconds: Double)] = []
@@ -583,14 +589,14 @@ struct RideDetailView: View {
                 if !altitudes.isEmpty {
                     CardSection("Altitude", icon: "mountain.2") {
                         Chart(altitudes) {
-                            LineMark(x: .value("km", $0.distanceKm), y: .value("m", $0.meters),
+                            LineMark(x: .value("Distance", units.distance(km: $0.distanceKm)), y: .value("Altitude", units.height(meters: $0.meters)),
                                      series: .value("Ride", $0.rideID.uuidString))
                                 .foregroundStyle(.brown)
                         }
                         .chartYScale(domain: .automatic(includesZero: false))
-                        .chartXAxisLabel("km", position: .bottom, alignment: .center)
-                        .chartYAxisLabel("m", position: .trailing, alignment: .center)
-                        .pinchZoom(xLength: altitudes.map(\.distanceKm).max() ?? 0)
+                        .chartXAxisLabel(units.distanceUnit, position: .bottom, alignment: .center)
+                        .chartYAxisLabel(units.heightUnit, position: .trailing, alignment: .center)
+                        .pinchZoom(xLength: units.distance(km: altitudes.map(\.distanceKm).max() ?? 0))
                         .frame(height: 160)
                         .padding(.top, Self.chartTopRoom)
                     }
