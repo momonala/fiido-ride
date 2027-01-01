@@ -66,7 +66,15 @@ flowchart LR
 
 ### Live screen
 
-A handlebar display. The big number is speed in km/h (or mph, see Settings → Display → Units), with the clock above it and a short speed trace below it, drawn in the assist mode's colour. Top right, from the top: the Bluetooth link and its signal strength, the phone's battery, the weather (an icon for sun, cloud, rain and so on, the temperature and this hour's chance of rain, as in "6° · 40%"), today's distance with the distance ridden on this charge ("15 · 26 km"), and the range ("45/71 km": km left until empty, out of the total this charge should give you, km ridden since the charge plus km left). The range row lines up with the bottom of the clock. At the bottom are the assist selector, Auto-Eco, Eco and Normal (long-press for Off, Sport, Turbo and Turbo+), and the bike's battery % (grey when it's the last reading, with the bike off or out of reach). The light is left to the bike's own button and [Light after dark](#light-after-dark). Power is in the top-left corner.
+A handlebar display: speed (km/h or mph) in the middle, the clock above it and a short speed trace below. Top right, from the top:
+
+- the Bluetooth link and its signal strength
+- the phone's battery
+- the weather: temperature and this hour's chance of rain ("6° · 40%")
+- distance today and on this charge ("15 · 26 km")
+- range: km left, out of the total this charge should give ("45/71 km")
+
+At the bottom are the assist selector, Auto-Eco, Eco and Normal (long-press for Off, Sport, Turbo and Turbo+), and the bike's battery % (grey when it's the last reading, with the bike off or out of reach). The light is left to the bike's own button and [Light after dark](#light-after-dark). Power is in the top-left corner.
 
 Tap the top-right panel to expand it: the same live values, larger and with titles. A bubble points it out until you first open it.
 
@@ -120,9 +128,9 @@ A ride starts when the bike is switched on and ends a couple of minutes after it
 - the route on a map
 - charts of speed (time spent at each speed per assist level, or speed over time), battery (against distance or time) and altitude. Swipe between chart pages, pinch to zoom along the x axis, double-tap to reset.
 
-The Stats segment totals a month, a year or all time; the arrows step back through earlier months or years. It shows distance against the same stretch of the previous period, rides, days and time ridden, speed, climb, charges, range on a full charge, cycles used and the split of time between Eco and Normal. Below that come a chart of distance per day or month, a map of the period's rides (rebuilt ones lighter; tap it to pan and zoom), then charts of range per charge with a trend line (one dot for each charge that used at least 20% of the battery), the running battery-cycle total from the odometer card and, last, range per charge against the air temperature it was ridden in, with how many km each degree is worth. A charge's temperature is the average over its rides, weighted by distance.
+The Stats segment totals a month, a year or all time, with distance compared to the same stretch of the previous period. Below the totals are a distance chart, a map of the period's rides, and three battery charts: range per charge (only charges that used at least 20% of the battery), the running battery-cycle total, and range per charge against air temperature, averaged over the charge's rides by distance.
 
-Stats also counts rides from before the app, rebuilt from the phone's GPS (see [Rebuilt rides](#rebuilt-rides)). They add to distance, rides, days, time, climb and speed (their top speed comes from GPS, so it's less exact), and show as lighter bars in the distance chart. They have no battery or assist data, so the separate battery card (charges, full charge, cycles and the Eco/Normal split) and the battery charts use recorded rides only. They don't appear in the Rides, Days or Charges lists.
+Stats also counts rides from before the app, rebuilt from the phone's GPS (see [Rebuilt rides](#rebuilt-rides)). They show as lighter bars and lines, and their top speed is less exact because it comes from GPS. They have no battery or assist data, so the battery figures use recorded rides only, and they don't appear in the Rides, Days or Charges lists.
 
 ### Odometer card
 
